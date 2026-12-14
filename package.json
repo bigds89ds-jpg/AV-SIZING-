@@ -4,7 +4,7 @@
   "private": true,
   "description": "AV Room Sizing - Android app",
   "scripts": {
-    "vendor": "mkdir -p www/vendor && cp node_modules/jspdf/dist/jspdf.umd.min.js www/vendor/",
+    "vendor": "mkdir -p www/vendor && cp node_modules/jspdf/dist/jspdf.umd.min.js node_modules/@capacitor/core/dist/capacitor.js www/vendor/",
     "sync": "npm run vendor && cap sync android"
   },
   "dependencies": {

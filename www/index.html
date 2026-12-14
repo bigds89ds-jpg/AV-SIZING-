@@ -29,6 +29,7 @@
     color: var(--text);
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     padding-bottom: 6rem;
+    padding-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
     font-size: 0.9rem;
   }
   .mono { font-family: "SF Mono", "Roboto Mono", Consolas, monospace; }
@@ -72,7 +73,7 @@
   .kit-notes { font-size: 0.75rem; color: var(--text-faint); }
   .footer-bar {
     position: fixed; bottom: 0; left: 0; right: 0; background: var(--bg);
-    border-top: 1px solid var(--border); padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom)); display: flex; gap: 0.6rem;
+    border-top: 1px solid var(--border); padding: 0.75rem 1rem calc(0.75rem + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))); display: flex; gap: 0.6rem;
   }
   .footer-bar .btn { flex: 1; }
   .empty { color: var(--text-faint); font-size: 0.88rem; }
@@ -90,6 +91,7 @@
   svg .mask { fill: var(--bg); }
   .print-body svg .mask { fill: #fff; }
 </style>
+<script src="vendor/capacitor.js"></script>
 <script src="vendor/jspdf.umd.min.js"></script>
 </head>
 <body>
@@ -1005,7 +1007,15 @@ function goPrint() { state.view = 'print'; render(); }
 
 // ---------- Android app (Capacitor) ----------
 const NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
-const nativePlugin = name => NATIVE ? window.Capacitor.registerPlugin(name) : null;
+const pluginCache = {};
+const nativePlugin = name => {
+  if (!NATIVE) return null;
+  if (!pluginCache[name]) {
+    const C = window.Capacitor;
+    pluginCache[name] = (C.Plugins && C.Plugins[name]) || C.registerPlugin(name);
+  }
+  return pluginCache[name];
+};
 function toBase64(data) {
   const bytes = typeof data === 'string' ? new TextEncoder().encode(data) : new Uint8Array(data);
   let bin = '';
@@ -1022,11 +1032,13 @@ async function saveFileNative(filename, data) {
 }
 // hardware back button steps back through the screens instead of closing the app
 if (NATIVE) {
-  nativePlugin('App').addListener('backButton', () => {
-    if (state.view === 'room' || state.view === 'print') { document.body.classList.remove('print-body'); state.view = 'project'; render(); }
-    else if (state.view === 'project' || state.view === 'settings') goList();
-    else nativePlugin('App').exitApp();
-  });
+  try {
+    nativePlugin('App').addListener('backButton', () => {
+      if (state.view === 'room' || state.view === 'print') { document.body.classList.remove('print-body'); state.view = 'project'; render(); }
+      else if (state.view === 'project' || state.view === 'settings') goList();
+      else nativePlugin('App').exitApp();
+    });
+  } catch (e) { console.warn('back button not hooked up', e); }
 }
 
 async function saveFile(filename, data, mime) {
