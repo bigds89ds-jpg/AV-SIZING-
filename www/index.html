@@ -147,14 +147,14 @@ const PLATFORMS = [
 ];
 // Kit Universal AV actually sells. heightMm = tallest part that sits on the wall (from datasheets,
 // rounded up), micRangeM = quoted mic pickup distance, maxHead = largest room it suits.
-const EQUIPMENT_VERSION = 10;
+const EQUIPMENT_VERSION = 11;
 // Display only (no camera): the bottom of the display sits this far up from the floor (needs the ceiling/floor-to-ceiling height)
 const DISPLAY_ONLY_BOTTOM_MM = 1250;
 const DEFAULT_EQUIPMENT = [
-  { id: 'k1', micStepM: 4, tier: 1, brand: 'Logitech', model: 'MeetUp 2', minHead: 2, maxHead: 6, micRangeM: 7, heightMm: 74, platforms: ['teams','zoom','meet','byod'], notes: '' },
-  { id: 'k2', micStepM: 4, maxExtraMics: 3, tier: 2, brand: 'Logitech', model: 'Rally Bar Mini', minHead: 1, maxHead: 12, micRangeM: 7, heightMm: 92, platforms: ['teams','zoom','meet','byod'], notes: '' },
-  { id: 'k3', micStepM: 4, maxExtraMics: 3, headPerExtraMic: 10, tier: 4, brand: 'Logitech', model: 'Rally Plus', minHead: 1, maxHead: 16, micRangeM: 7, heightMm: 183, platforms: ['teams','zoom','meet','byod'], notes: 'Height is the Rally Camera' },
-  { id: 'k4', micStepM: 4, maxExtraMics: 4, tier: 3, brand: 'Logitech', model: 'Rally Bar', minHead: 1, maxHead: 20, micRangeM: 7, heightMm: 164, platforms: ['teams','zoom','meet','byod'], notes: '' },
+  { id: 'k1', micStepM: 4, podRadiusM: 2, tier: 1, brand: 'Logitech', model: 'MeetUp 2', minHead: 2, maxHead: 6, micRangeM: 7, heightMm: 74, platforms: ['teams','zoom','meet','byod'], notes: '' },
+  { id: 'k2', micStepM: 4, podRadiusM: 2, maxExtraMics: 3, tier: 2, brand: 'Logitech', model: 'Rally Bar Mini', minHead: 1, maxHead: 12, micRangeM: 7, heightMm: 92, platforms: ['teams','zoom','meet','byod'], notes: '' },
+  { id: 'k3', micStepM: 4, podRadiusM: 2, maxExtraMics: 3, headPerExtraMic: 10, tier: 4, brand: 'Logitech', model: 'Rally Plus', minHead: 1, maxHead: 16, micRangeM: 7, heightMm: 183, platforms: ['teams','zoom','meet','byod'], notes: 'Height is the Rally Camera' },
+  { id: 'k4', micStepM: 4, podRadiusM: 2, maxExtraMics: 4, tier: 3, brand: 'Logitech', model: 'Rally Bar', minHead: 1, maxHead: 20, micRangeM: 7, heightMm: 164, platforms: ['teams','zoom','meet','byod'], notes: '' },
   { id: 'k5', maxExtraMics: 2, tier: 1, brand: 'Yealink', model: 'MeetingBar A40', minHead: 1, maxHead: 12, micRangeM: 6, heightMm: 62, platforms: ['teams','zoom','byod'], notes: '' },
   { id: 'k6', maxExtraMics: 3, tier: 2, brand: 'Yealink', model: 'MeetingBar A50', minHead: 1, maxHead: 16, micRangeM: 10, heightMm: 88, platforms: ['teams','zoom','byod'], notes: '' },
   { id: 'k8', tier: 5, brand: 'Yealink', model: 'MVC S90 (2 x UVC86)', minHead: 17, maxHead: 60, micRangeM: '', heightMm: 192, platforms: ['teams'], notes: 'Teams Rooms kit for extra-large rooms. Two UVC86 cameras (210 wide, 156-192 tall). No mics in the kit: add mics for the room (CM20). With more than 8 audio devices (speakers + mics) the ceiling speakers must be CS10-D, not CS10. Headcount range is a placeholder.' },
@@ -700,6 +700,7 @@ function elevationSvg(m) {
     mic: 'stroke-width="' + (sw * 1.2) + '"',
     cov: 'stroke-width="' + (sw * 0.5) + '" stroke-dasharray="' + dash + '" opacity="0.4"',
     scov: 'stroke-width="' + (sw * 0.8) + '" stroke="#f59e0b" opacity="0.85"',
+    lcov: 'stroke-width="' + (sw * 0.8) + '" stroke="#38bdf8" stroke-dasharray="' + dash + '" opacity="0.9"',
     view: 'stroke-width="' + (sw * 0.7) + '" stroke-dasharray="' + dash + '" opacity="0.7"',
   };
   const f = v => Math.round(v * 10) / 10;
@@ -709,7 +710,7 @@ function elevationSvg(m) {
     if (sh.t === 'rect') return '<rect x="' + f(sh.x) + '" y="' + f(sh.y) + '" width="' + f(sh.w) + '" height="' + f(sh.h) + '" ' + style[sh.k] + '/>';
     if (sh.t === 'rrect') return '<rect' + (sh.fill ? ' class="mask"' : '') + ' x="' + f(sh.x) + '" y="' + f(sh.y) + '" width="' + f(sh.w) + '" height="' + f(sh.h) + '" rx="' + f(sh.r) + '" ' + style[sh.k] + '/>';
     if (sh.t === 'line') return '<line x1="' + f(sh.x1) + '" y1="' + f(sh.y1) + '" x2="' + f(sh.x2) + '" y2="' + f(sh.y2) + '" ' + style[sh.k] + '/>';
-    if (sh.t === 'circle') return '<circle' + ((sh.k === 'cov' || sh.k === 'scov') && m.clip ? ' clip-path="url(#' + cid + ')"' : '') + ' cx="' + f(sh.x) + '" cy="' + f(sh.y) + '" r="' + f(sh.r) + '" ' + style[sh.k] + '/>';
+    if (sh.t === 'circle') return '<circle' + ((sh.k === 'cov' || sh.k === 'scov' || sh.k === 'lcov') && m.clip ? ' clip-path="url(#' + cid + ')"' : '') + ' cx="' + f(sh.x) + '" cy="' + f(sh.y) + '" r="' + f(sh.r) + '" ' + style[sh.k] + '/>';
     const anchor = sh.a === 'm' ? 'middle' : sh.a === 'e' ? 'end' : 'start';
     const size = sh.sz ? sh.sz : sh.big ? fs * 1.5 : fs;
     const tf = sh.rot ? ' transform="rotate(-90 ' + f(sh.x) + ' ' + f(sh.y) + ')"' : '';
@@ -925,6 +926,42 @@ function planModel(room, calc, sizeIn) {
     if (centre) { mic.centre = true; mic.zone = centre.mZone; }
   }
 
+  // Logitech mic pods (table mics) with their pick-up rings, for the kit whose camera is on the plan.
+  // Pods sit on the table down the centre line, spread evenly over the seating area (1.0m off the display wall
+  // to the farthest viewer). Rally Plus: every mic is a pod (built-in + extras). Rally Bar / Mini / MeetUp: the bar's
+  // own pick-up is drawn from the camera, plus a pod for each extra mic.
+  let pods = null;
+  {
+    const proj = state.projects.find(pp => pp.id === room.projectId);
+    const kitObj = kit.name ? getEquipmentMatches(room, state.equipment, proj ? proj.brandPref : 'none').find(e => e.brand + ' ' + e.model === kit.name) : null;
+    const podR = kitObj ? parseFloat(kitObj.podRadiusM) * 1000 : 0;
+    if (kitObj && podR > 0) {
+      const plan = micPlan(kitObj, room);
+      const extra = plan ? plan.extra : 0;
+      const allPods = /rally plus/i.test(kitObj.model);
+      const n = extra + (allPods ? 1 : 0);
+      const builtInR = parseFloat(kitObj.micRangeM) * 1000;
+      if (!allPods && builtInR > 0 && cs) C(W / 2, dDepth + 15 + camDepth / 2, builtInR, 'lcov');
+      if (n > 0) {
+        // Rally Plus: pods spread over all the seats. Bars: extra pods go where the bar's own pick-up runs out.
+        const zE = dist > 0 ? Math.min(D, dist) : D * 0.85;
+        let zS = Math.min(SEAT_START_MM, D * 0.3);
+        if (!allPods && builtInR > 0 && builtInR - podR < zE) zS = Math.max(zS, builtInR - podR);
+        const zL = Math.max(1, zE - zS);
+        const px = audio ? Math.max(fs * 2, W / 2 - Math.max(W * 0.18, fs * 3)) : W / 2;   // beside the ceiling devices when those are drawn too
+        const rp = Math.max(60, fs * 0.5);
+        const ys = [];
+        for (let k = 0; k < n; k++) ys.push(zS + zL * (k + 0.5) / n);
+        ys.forEach(y => C(px, y, podR, 'lcov'));
+        ys.forEach(y => { C(px, y, rp, 'mic'); T(px, y + rp * 0.35, 'P', { sz: rp * 1.1, b: 1 });
+          T(px + rp + fs * 0.4, y + fs * 0.35, (y / 1000).toFixed(1) + 'm', { a: 's', sz: fs * 0.8 }); });
+        pods = { n, extra, allPods, r: podR, builtInR: allPods ? 0 : builtInR, name: kitObj.brand + ' ' + kitObj.model };
+      } else if (!allPods && builtInR > 0) {
+        pods = { n: 0, extra: 0, allPods, r: podR, builtInR, name: kitObj.brand + ' ' + kitObj.model };
+      }
+    }
+  }
+
   hdim(0, W, D + off, Math.round(W) + ' wide', 1);
   vdim(-off, 0, D, Math.round(D) + ' long', -1);
 
@@ -939,6 +976,13 @@ function planModel(room, calc, sizeIn) {
     caption.push('Yealink CM20 ceiling mics: ' + mic.count + (mic.centre ? ' (on the centre line; the ' + (CM20_RADIUS_MM / 1000).toFixed(1) + 'm pick-up ring has to cover the seating area from ' + (mic.zone[0] / 1000).toFixed(1) + 'm to the farthest viewer at ' + (mic.zone[1] / 1000).toFixed(1) + 'm from the display wall)' : ' (one per ' + CM20_AREA_M2 + ' m2 needs ' + mic.need + ' for the ' + mic.area.toFixed(1) + ' m2 room' + (mic.count > mic.need ? ', rounded up to ' + mic.count + ' so every row has the same number' : '') + ')') + '. Dashed rings show the CM20 3.2m pick-up radius; amber rings show each CS10 speaker\'s ' + (spk.radius / 1000).toFixed(1) + 'm coverage at ear height. Dimensions are to the device centres, from the walls and between devices. CM20 needs a PoE+ switch with EEE off.');
   } else {
     caption.push('Ceiling speakers and mics not shown (set "Ceiling speakers & mics" to Yes to add Yealink CS10 / CM20).');
+  }
+  if (pods) {
+    caption.push(pods.name + ' mics: ' + (pods.allPods
+      ? pods.n + ' mic pod' + (pods.n > 1 ? 's' : '') + ' (built-in + ' + pods.extra + ' extra)'
+      : 'built-in pick-up ' + (pods.builtInR / 1000) + 'm from the camera' + (pods.n ? ' + ' + pods.n + ' extra mic pod' + (pods.n > 1 ? 's' : '') : '')) +
+      (pods.n ? ' on the table down the centre, ' + (pods.allPods ? 'spread over the seating area' : 'towards the back where the bar\'s pick-up runs out') + ' (P, with distance from the display wall)' : '') +
+      '. Blue dashed rings show a ' + (pods.r / 1000).toFixed(1) + 'm pod pick-up radius' + (pods.builtInR ? ' and the bar\'s ' + (pods.builtInR / 1000) + 'm pick-up' : '') + ' (radius set in the equipment database).');
   }
   caption.push(...notes);
   return { sizeIn, W, H: D, fs, shapes: S, caption: caption.join(' '), warn, title: 'ROOM PLAN', clip: { x: 0, y: 0, w: W, h: D },
@@ -1674,6 +1718,10 @@ function renderSettings() {
         <input type="text" inputmode="numeric" placeholder="Height on wall (mm)" value="${esc(r.heightMm)}" data-eq="${r.id}" data-field="heightMm" />
       </div>
       <div class="row2" style="margin-top:8px">
+        <label style="margin:0"><span class="label-text">Mic pod pick-up radius (m)</span><input type="text" inputmode="decimal" placeholder="blank = not drawn" value="${esc(r.podRadiusM)}" data-eq="${r.id}" data-field="podRadiusM" /></label>
+        <span></span>
+      </div>
+      <div class="row2" style="margin-top:8px">
         <label style="margin:0"><span class="label-text">Max extra mics</span><input type="text" inputmode="numeric" placeholder="e.g. 3" value="${esc(r.maxExtraMics)}" data-eq="${r.id}" data-field="maxExtraMics" /></label>
         <label style="margin:0"><span class="label-text">People per extra mic</span><input type="text" inputmode="numeric" placeholder="blank = mics don't add people" value="${esc(r.headPerExtraMic)}" data-eq="${r.id}" data-field="headPerExtraMic" /></label>
       </div>
@@ -1843,18 +1891,18 @@ function buildPdf(proj) {
     const ox = M + ((W - 2 * M) - w) / 2 - b.x0 * sc, oy = y + 2 - b.y0 * sc;
     const X = v => ox + v * sc, Y = v => oy + v * sc;
     doc.setDrawColor(30, 30, 30); doc.setTextColor(30, 30, 30);
-    const lw = k => ({ wall: 0.5, display: 0.45, camera: 0.4, speaker: 0.35, screen: 0.18, zone: 0.2, centre: 0.2, dim: 0.2, ext: 0.12, spk: 0.35, mic: 0.35, cov: 0.12, scov: 0.22, view: 0.2 }[k] || 0.25);
-    const dashed = k => k === 'zone' || k === 'centre' || k === 'cov' || k === 'view';
+    const lw = k => ({ wall: 0.5, display: 0.45, camera: 0.4, speaker: 0.35, screen: 0.18, zone: 0.2, centre: 0.2, dim: 0.2, ext: 0.12, spk: 0.35, mic: 0.35, cov: 0.12, scov: 0.22, lcov: 0.22, view: 0.2 }[k] || 0.25);
+    const dashed = k => k === 'zone' || k === 'centre' || k === 'cov' || k === 'lcov' || k === 'view';
     m.shapes.forEach(sh => {
       if (sh.t === 'text') return;
       doc.setLineWidth(lw(sh.k));
-      if (sh.k === 'scov') doc.setDrawColor(230, 140, 0); else doc.setDrawColor(30, 30, 30);
+      if (sh.k === 'scov') doc.setDrawColor(230, 140, 0); else if (sh.k === 'lcov') doc.setDrawColor(20, 130, 200); else doc.setDrawColor(30, 30, 30);
       if (dashed(sh.k)) doc.setLineDashPattern([1.4, 1], 0); else doc.setLineDashPattern([], 0);
       if (sh.t === 'rect') doc.rect(X(sh.x), Y(sh.y), sh.w * sc, sh.h * sc);
       else if (sh.t === 'rrect') { doc.setFillColor(255, 255, 255); doc.roundedRect(X(sh.x), Y(sh.y), sh.w * sc, sh.h * sc, sh.r * sc, sh.r * sc, sh.fill ? 'FD' : 'S'); }
       else if (sh.t === 'line') doc.line(X(sh.x1), Y(sh.y1), X(sh.x2), Y(sh.y2));
       else if (sh.t === 'circle') {
-        if ((sh.k === 'cov' || sh.k === 'scov') && m.clip) { doc.saveGraphicsState(); doc.rect(X(m.clip.x), Y(m.clip.y), m.clip.w * sc, m.clip.h * sc); doc.clip(); doc.discardPath(); doc.circle(X(sh.x), Y(sh.y), sh.r * sc, 'S'); doc.restoreGraphicsState(); doc.setDrawColor(30, 30, 30); doc.setLineWidth(lw(sh.k)); doc.setLineDashPattern([1.4, 1], 0); }
+        if ((sh.k === 'cov' || sh.k === 'scov' || sh.k === 'lcov') && m.clip) { doc.saveGraphicsState(); doc.rect(X(m.clip.x), Y(m.clip.y), m.clip.w * sc, m.clip.h * sc); doc.clip(); doc.discardPath(); doc.circle(X(sh.x), Y(sh.y), sh.r * sc, 'S'); doc.restoreGraphicsState(); doc.setDrawColor(30, 30, 30); doc.setLineWidth(lw(sh.k)); doc.setLineDashPattern([1.4, 1], 0); }
         else doc.circle(X(sh.x), Y(sh.y), sh.r * sc);
       }
     });
