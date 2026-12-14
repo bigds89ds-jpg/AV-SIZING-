@@ -767,6 +767,8 @@ const CS10_ANGLE_DEG = 120;    // CS10 nominal coverage angle
 const CM20_AREA_M2 = 30;       // one CM20 per 30 m2 (premium full-duplex capture), 3.2m radius
 const CM20_RADIUS_MM = 3200;
 const S90_MAX_CS10_DEVICES = 8;   // S90 kit: more than 8 audio devices (speakers + mics) means the speakers must be CS10-D
+const NARROW_ROOM_MM = 4000;   // rooms narrower than this always get one straight line of ceiling speakers down the middle
+const SEAT_START_MM = 1000, SEAT_END_PAD_MM = 500;   // speaker coverage is needed from 1.0m off the display wall to 0.5m past the farthest viewer
 function planModel(room, calc, sizeIn) {
   const u = room.wallUnit;
   const n = Math.max(1, parseInt(room.numDisplays) || 1);
@@ -846,7 +848,35 @@ function planModel(room, calc, sizeIn) {
     // Layout as built on site: rows running left to right across the room, speakers and mics evenly interleaved
     // (e.g. speaker / mic / speaker / mic / speaker), then the same again in each row further back.
     // Rows come from the speaker coverage; the mics are shared out between the rows.
-    const rowsN = sr;
+    // Narrow room: if one centre line of speakers already covers the full width (coverage radius at ear height >= half the room width),
+    // use a single line down the middle, spaced so the whole seating area (not the bare floor) is covered.
+    const zStart = Math.min(SEAT_START_MM, D * 0.3), zEnd = dist > 0 ? Math.min(D, dist + SEAT_END_PAD_MM) : D;
+    const zLen = Math.max(1, zEnd - zStart);
+    let centre = null;
+    const narrow = W < NARROW_ROOM_MM;
+    if (narrow || rS >= W / 2) {
+      const full = rS >= W / 2;
+      const along = full ? 2 * Math.sqrt(Math.max(0, rS * rS - (W / 2) * (W / 2))) : rS * Math.SQRT2;   // length of the strip one speaker covers
+      const nC = Math.max(1, Math.ceil(zLen / Math.max(along, 1) - 1e-9));
+      if (narrow || nC < nS) centre = { nC, along, full };
+    }
+    const rowsN = centre ? 1 : sr;
+    if (centre) {
+      const ys = []; for (let i = 0; i < centre.nC; i++) ys.push(zStart + zLen * (i + 0.5) / centre.nC);
+      ys.forEach(y => spkAt.push([W / 2, y]));
+      // mics: only the seating area needs covering, from 1.0m off the display wall to the farthest viewer.
+      // Each CM20 ring covers a strip of (2 x sqrt(r^2 - (W/2)^2)) along the room at full width.
+      const mEnd = dist > 0 ? Math.min(D, dist) : D, mLen = Math.max(1, mEnd - zStart);
+      const alongM = CM20_RADIUS_MM >= W / 2 ? 2 * Math.sqrt(CM20_RADIUS_MM * CM20_RADIUS_MM - (W / 2) * (W / 2)) : CM20_RADIUS_MM * Math.SQRT2;
+      centre.nMic = Math.max(1, Math.ceil(mLen / Math.max(alongM, 1) - 1e-9));
+      centre.mZone = [zStart, mEnd];
+      const sep = rs + rm + 60;
+      for (let k = 0; k < centre.nMic; k++) {
+        let y = zStart + mLen * (k + 0.5) / centre.nMic;
+        ys.forEach(sy => { if (Math.abs(y - sy) < sep) y = sy + (y >= sy ? sep : -sep); });
+        micAt.push([W / 2, y]);
+      }
+    } else
     for (let j = 0; j < rowsN; j++) {
       const a = sc;                                                           // speakers in this row
       const b = Math.floor(nM / rowsN) + (j < nM % rowsN ? 1 : 0);            // mics in this row
@@ -871,8 +901,9 @@ function planModel(room, calc, sizeIn) {
     const ysC = [0, ...rowYs, D], dimX = W + off;
     rowYs.forEach(y => L(row0[row0.length - 1] + Math.max(rs, rm), y, dimX + tick, y, 'ext'));
     for (let i = 0; i < ysC.length - 1; i++) vdim(dimX, ysC[i], ysC[i + 1], Math.round(ysC[i + 1] - ysC[i]), 1);
-    spk = { count: spkAt.length, cols: sc, rows: sr, cw: W / sc, ch: D / sr, radius: rS, alt: rowsAlt };
-    mic = { count: micAt.length, area, cols: best.c, rows: best.r, need: nMneed };
+    spk = { count: spkAt.length, cols: centre ? 1 : sc, rows: centre ? centre.nC : sr, cw: W / sc, ch: D / sr, radius: rS, alt: rowsAlt, centre: !!centre, centreFull: !!(centre && centre.full), zone: [zStart, zEnd] };
+    mic = { count: micAt.length, area, cols: best.c, rows: best.r, need: centre ? centre.nMic : nMneed };
+    if (centre) { mic.centre = true; mic.zone = centre.mZone; }
   }
 
   hdim(0, W, D + off, Math.round(W) + ' wide', 1);
@@ -883,9 +914,10 @@ function planModel(room, calc, sizeIn) {
   if (audio) {
     const dante = spk.count + mic.count > S90_MAX_CS10_DEVICES;
     spk.model = dante ? 'CS10-D' : 'CS10';
-    caption.push('Yealink ' + spk.model + ' ceiling speakers: ' + spk.count + ' (in ' + spk.alt + ' row' + (spk.alt > 1 ? 's' : '') + ' across the room, speakers and mics evenly spread)' + ', worked from the ' + CS10_ANGLE_DEG + '° coverage angle at a ' + (LISTEN_H_MM / 1000) + 'm listening height and a ' + (H / 1000).toFixed(1) + 'm ceiling.');
+    caption.push('Yealink ' + spk.model + ' ceiling speakers: ' + spk.count + (spk.centre ? ' (one line down the centre of the room, spaced to cover the seating area from ' + (spk.zone[0] / 1000).toFixed(1) + 'm to ' + (spk.zone[1] / 1000).toFixed(1) + 'm from the display wall, which is as far as the farthest viewer plus 0.5m)' : ' (in ' + spk.alt + ' row' + (spk.alt > 1 ? 's' : '') + ' across the room, speakers and mics evenly spread)') + ', worked from the ' + CS10_ANGLE_DEG + '° coverage angle at a ' + (LISTEN_H_MM / 1000) + 'm listening height and a ' + (H / 1000).toFixed(1) + 'm ceiling.');
     if (dante) warn = spk.count + ' speakers + ' + mic.count + ' mics = ' + (spk.count + mic.count) + ' audio devices, more than ' + S90_MAX_CS10_DEVICES + ', so the speakers must be CS10-D (Dante), not CS10.';
-    caption.push('Yealink CM20 ceiling mics: ' + mic.count + ' (one per ' + CM20_AREA_M2 + ' m2 needs ' + mic.need + ' for the ' + mic.area.toFixed(1) + ' m2 room' + (mic.count > mic.need ? ', rounded up to ' + mic.count + ' so every row has the same number' : '') + '). Dashed rings show the CM20 3.2m pick-up radius; amber rings show each CS10 speaker\'s ' + (spk.radius / 1000).toFixed(1) + 'm coverage at ear height. Dimensions are to the device centres, from the walls and between devices. CM20 needs a PoE+ switch with EEE off.');
+    if (spk.centre && !spk.centreFull) caption.push('Note: at this ceiling height one centre line does not quite reach the side walls (coverage ' + (spk.radius / 1000).toFixed(1) + 'm each side of the speaker, room is ' + (W / 1000).toFixed(1) + 'm wide).');
+    caption.push('Yealink CM20 ceiling mics: ' + mic.count + (mic.centre ? ' (on the centre line; the ' + (CM20_RADIUS_MM / 1000).toFixed(1) + 'm pick-up ring has to cover the seating area from ' + (mic.zone[0] / 1000).toFixed(1) + 'm to the farthest viewer at ' + (mic.zone[1] / 1000).toFixed(1) + 'm from the display wall)' : ' (one per ' + CM20_AREA_M2 + ' m2 needs ' + mic.need + ' for the ' + mic.area.toFixed(1) + ' m2 room' + (mic.count > mic.need ? ', rounded up to ' + mic.count + ' so every row has the same number' : '') + ')') + '. Dashed rings show the CM20 3.2m pick-up radius; amber rings show each CS10 speaker\'s ' + (spk.radius / 1000).toFixed(1) + 'm coverage at ear height. Dimensions are to the device centres, from the walls and between devices. CM20 needs a PoE+ switch with EEE off.');
   } else {
     caption.push('Ceiling speakers and mics not shown (set "Ceiling speakers & mics" to Yes to add Yealink CS10 / CM20).');
   }
