@@ -1,0 +1,1840 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>AV Room Sizing</title>
+<meta name="claude:search" content="A phone-friendly tool for AV site surveys. Enter the wall space, aspect ratio, content type and farthest viewer to get a range of display sizes, real panel dimensions, suggested meeting-room kit and a line-drawing elevation. Projects, sites and rooms are saved on the device, with a PDF summary. Also known as a display sizing or viewing distance calculator.">
+<style>
+  :root {
+    --bg: #0a0a0a;
+    --panel: #171717;
+    --border: #2e2e2e;
+    --border-hi: #b45309;
+    --text: #f5f5f5;
+    --text-dim: #a3a3a3;
+    --text-faint: #6b6b6b;
+    --accent: #f59e0b;
+    --accent-text: #0a0a0a;
+    --danger: #f87171;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  /* phone browsers in "desktop site" mode lay the page out ~1000px wide and shrink it, so everything looks tiny. On touch screens that wide, scale the type up to match. */
+  @media (pointer: coarse) and (min-width: 560px) { html { font-size: min(4vw, 40px); } }
+  @media print { html { font-size: 16px !important; } }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    padding-bottom: 6rem;
+    font-size: 0.9rem;
+  }
+  .mono { font-family: "SF Mono", "Roboto Mono", Consolas, monospace; }
+  .screen { padding: 1rem; max-width: 40rem; margin: 0 auto; }
+  h1 { font-size: 1.25rem; margin: 0 0 2px 0; }
+  h2 { font-size: 1.1rem; margin: 0 0 12px 0; }
+  .subtitle { color: var(--text-faint); font-size: 0.85rem; margin-bottom: 20px; }
+  .back { background: none; border: none; color: var(--text-faint); font-size: 0.85rem; padding: 0 0 16px 0; cursor: pointer; }
+  label { display: block; margin-bottom: 12px; }
+  .label-text { display: block; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-faint); margin-bottom: 4px; }
+  input, select {
+    width: 100%; background: var(--panel); border: 1px solid var(--border); color: var(--text);
+    padding: 0.65rem 0.75rem; border-radius: 4px; font-size: 0.9rem; font-family: inherit;
+  }
+  input:focus, select:focus { outline: none; border-color: var(--accent); }
+  input[type=checkbox] { width: auto; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .btn { border-radius: 5px; padding: 0.65rem 1rem; font-size: 0.88rem; font-weight: 600; cursor: pointer; border: 1px solid transparent; }
+  .btn-primary { background: var(--accent); color: var(--accent-text); }
+  .btn-ghost { background: transparent; border-color: var(--border); color: var(--text); }
+  .btn-flex { flex: 1; }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 6px;
+    padding: 0.75rem 0.9rem; margin-bottom: 0.5rem; cursor: pointer;
+  }
+  .card:hover { border-color: var(--accent); }
+  .card-title { font-weight: 600; }
+  .card-sub { font-size: 0.78rem; color: var(--text-faint); font-family: monospace; margin-top: 2px; }
+  .flex { display: flex; gap: 8px; align-items: center; }
+  .flex-between { display: flex; justify-content: space-between; align-items: flex-start; }
+  .link-danger { color: var(--danger); background: none; border: none; font-size: 0.78rem; cursor: pointer; padding: 0; }
+  .link-accent { color: var(--accent); background: none; border: none; font-size: 0.78rem; cursor: pointer; padding: 0; }
+  .result-box { background: var(--panel); border: 1px solid var(--border-hi); border-radius: 6px; padding: 14px; margin-top: 12px; }
+  .result-label { font-size: 0.7rem; text-transform: uppercase; color: var(--text-faint); margin-bottom: 6px; }
+  .result-value { font-size: 1.8rem; font-family: monospace; color: var(--accent); }
+  .result-detail { font-size: 0.75rem; color: var(--text-faint); font-family: monospace; margin-top: 6px; }
+  .warn { color: var(--danger); font-size: 0.88rem; }
+  .kit-row { background: var(--panel); border: 1px solid var(--border); border-radius: 5px; padding: 8px 10px; font-size: 0.88rem; margin-bottom: 6px; }
+  .kit-brand { color: var(--accent); font-weight: 600; }
+  .kit-notes { font-size: 0.75rem; color: var(--text-faint); }
+  .footer-bar {
+    position: fixed; bottom: 0; left: 0; right: 0; background: var(--bg);
+    border-top: 1px solid var(--border); padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom)); display: flex; gap: 0.6rem;
+  }
+  .footer-bar .btn { flex: 1; }
+  .empty { color: var(--text-faint); font-size: 0.88rem; }
+  .error { color: var(--danger); font-size: 0.78rem; margin-top: 10px; }
+  .divider { border-top: 1px solid var(--border); margin: 8px 0 16px 0; }
+  @media print {
+    body { background: white; color: #111; padding-bottom: 0; }
+    .no-print { display: none !important; }
+  }
+  .print-body { background: white; color: #111; }
+  .print-body table { font-size: 0.85rem; margin: 6px 0 10px 0; }
+  .print-body td { padding: 1px 12px 1px 0; vertical-align: top; }
+  .print-body .room-block { border-top: 1px solid #ccc; padding-top: 12px; margin-bottom: 24px; page-break-inside: avoid; }
+  .print-body .rec-line { font-weight: 600; margin: 8px 0; }
+  svg .mask { fill: var(--bg); }
+  .print-body svg .mask { fill: #fff; }
+</style>
+<script src="vendor/jspdf.umd.min.js"></script>
+</head>
+<body>
+<div id="app"><div class="screen"><p class="empty">Loading…</p></div></div>
+<noscript><div class="screen"><p class="warn">JavaScript is turned off in this viewer, so the app can't run. Open the file in Chrome instead.</p></div></noscript>
+
+<script>
+// if anything crashes, show the error on screen rather than leaving a black page
+window.addEventListener('error', function (e) {
+  var app = document.getElementById('app');
+  if (app) app.innerHTML = '<div class="screen"><p class="warn">Something went wrong: ' +
+    String(e.message || e).replace(/</g, '&lt;') + '</p></div>';
+});
+</script>
+
+<script>
+// ---------- constants ----------
+const ASPECTS = { '16:9': 16/9, '16:10': 16/10, '4:3': 4/3, '21:9': 21/9, '32:9': 32/9, '1:1': 1 };
+const STANDARD_SIZES = [43,50,55,65,75,85,98];
+// Sony BRAVIA pro displays (16:9). Outer size without stand, mm, from the BZ30L datasheet.
+// BZ40L / BZ50L panels of the same size are within a few mm of these.
+const DISPLAYS = {
+  43: { model: 'FW-43BZ30L', w: 972,  h: 567,  d: 70, kg: 10.0, series: 'BZ30L' },
+  50: { model: 'FW-50BZ30L', w: 1126, h: 653,  d: 70, kg: 12.3, series: 'BZ30L' },
+  55: { model: 'FW-55BZ30L / 55BZ40L', w: 1243, h: 721,  d: 71, kg: 15.7, series: 'BZ30L, BZ40L' },
+  65: { model: 'FW-65BZ30L / 65BZ40L', w: 1462, h: 842,  d: 71, kg: 21.2, series: 'BZ30L, BZ40L' },
+  75: { model: 'FW-75BZ30L / 75BZ40L', w: 1686, h: 969,  d: 72, kg: 31.7, series: 'BZ30L, BZ40L' },
+  85: { model: 'FW-85BZ30L / 85BZ40L', w: 1899, h: 1089, d: 71, kg: 44.5, series: 'BZ30L, BZ40L' },
+  98: { model: 'FW-98BZ30L / 98BZ50L', w: 2199, h: 1255, d: 85, kg: 67.2, series: 'BZ30L, BZ50L' },
+};
+const UNIT_TO_M = { mm: 0.001, m: 1, ft: 0.3048, in: 0.0254 };
+const PLATFORMS = [
+  { id: 'none', label: 'None / not yet decided' },
+  { id: 'teams', label: 'Microsoft Teams' },
+  { id: 'zoom', label: 'Zoom' },
+  { id: 'meet', label: 'Google Meet' },
+  { id: 'byod', label: 'Open / BYOD' },
+];
+// Kit Universal AV actually sells. heightMm = tallest part that sits on the wall (from datasheets,
+// rounded up), micRangeM = quoted mic pickup distance, maxHead = largest room it suits.
+const EQUIPMENT_VERSION = 9;
+// Display only (no camera): the bottom of the display sits this far up from the floor (needs the ceiling/floor-to-ceiling height)
+const DISPLAY_ONLY_BOTTOM_MM = 1250;
+const DEFAULT_EQUIPMENT = [
+  { id: 'k1', micStepM: 4, tier: 1, brand: 'Logitech', model: 'MeetUp 2', minHead: 2, maxHead: 6, micRangeM: 7, heightMm: 74, platforms: ['teams','zoom','meet','byod'], notes: '' },
+  { id: 'k2', micStepM: 4, maxExtraMics: 3, tier: 2, brand: 'Logitech', model: 'Rally Bar Mini', minHead: 1, maxHead: 12, micRangeM: 7, heightMm: 92, platforms: ['teams','zoom','meet','byod'], notes: '' },
+  { id: 'k3', micStepM: 4, maxExtraMics: 5, tier: 4, brand: 'Logitech', model: 'Rally Plus', minHead: 1, maxHead: 16, micRangeM: 7, heightMm: 183, platforms: ['teams','zoom','meet','byod'], notes: 'Height is the Rally Camera' },
+  { id: 'k4', micStepM: 4, maxExtraMics: 4, tier: 3, brand: 'Logitech', model: 'Rally Bar', minHead: 1, maxHead: 20, micRangeM: 7, heightMm: 164, platforms: ['teams','zoom','meet','byod'], notes: '' },
+  { id: 'k5', maxExtraMics: 2, tier: 1, brand: 'Yealink', model: 'MeetingBar A40', minHead: 1, maxHead: 12, micRangeM: 6, heightMm: 62, platforms: ['teams','zoom','byod'], notes: '' },
+  { id: 'k6', maxExtraMics: 3, tier: 2, brand: 'Yealink', model: 'MeetingBar A50', minHead: 1, maxHead: 16, micRangeM: 10, heightMm: 88, platforms: ['teams','zoom','byod'], notes: '' },
+  { id: 'k8', tier: 5, brand: 'Yealink', model: 'MVC S90 (2 x UVC86)', minHead: 17, maxHead: 60, micRangeM: '', heightMm: 192, platforms: ['teams'], notes: 'Teams Rooms kit for extra-large rooms. Two UVC86 cameras (210 wide, 156-192 tall). No mics in the kit: add mics for the room (CM20). With more than 8 audio devices (speakers + mics) the ceiling speakers must be CS10-D, not CS10. Headcount range is a placeholder.' },
+  { id: 'k7', maxExtraMics: 0, tier: 1, brand: 'Jabra', model: 'PanaCast 50', minHead: 1, maxHead: 10, micRangeM: 6, heightMm: 80, platforms: ['teams','zoom','meet','byod'], notes: '' },
+];
+
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+function esc(s) { return (s === undefined || s === null) ? '' : String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function toM(val, unit) { return (parseFloat(val) || 0) * UNIT_TO_M[unit]; }
+function mToIn(m) { return m / 0.0254; }
+
+// catches a wrong unit (e.g. 2120 typed while the unit is still set to m) before it gives a nonsense answer
+function roomUnitWarning(room) {
+  const w = toM(room.wallWidth, room.wallUnit);
+  const h = toM(room.wallHeight, room.wallUnit);
+  const d = toM(room.viewerDist, room.viewerUnit);
+  const c = toM(room.ceilingHeight, room.wallUnit);
+  const msgs = [];
+  if (c > 12 || (c > 0 && c < 0.5)) {
+    msgs.push('The ceiling height reads as ' + room.ceilingHeight + room.wallUnit + ', which can\'t be right. Check the wall dimension unit.');
+  }
+  if (w > 30 || h > 12 || (w > 0 && w < 0.1) || (h > 0 && h < 0.1)) {
+    msgs.push('The wall reads as ' + room.wallWidth + room.wallUnit + ' wide by ' + room.wallHeight + room.wallUnit + ' high, which can\'t be right. Check the wall dimension unit (mm, m, ft, in).');
+  }
+  if (d > 60 || (d > 0 && d < 0.3)) {
+    msgs.push('The farthest viewer reads as ' + room.viewerDist + room.viewerUnit + ', which can\'t be right. Check the viewer distance unit.');
+  }
+  return msgs.join(' ');
+}
+
+// tallest camera/video bar among the kit that matches this room's headcount + platform
+// (+ the project's brand preference). Sizing for the tallest means whatever sales picks will fit.
+function kitClearanceInfo(room) {
+  const proj = state.projects.find(p => p.id === room.projectId);
+  const matches = getEquipmentMatches(room, state.equipment, proj ? proj.brandPref : 'none');
+  let tallest = null;
+  const missing = [];
+  matches.forEach(m => {
+    const h = parseFloat(m.heightMm);
+    if (!h) { missing.push(m.brand + ' ' + m.model); return; }
+    if (!tallest || h > tallest.h) tallest = { h, name: m.brand + ' ' + m.model };
+  });
+  // a camera picked for this room (from the matching kit) is used instead of the tallest
+  if (room.cameraChoice) {
+    const pick = matches.find(m => m.id === room.cameraChoice && parseFloat(m.heightMm) > 0);
+    if (pick) return { mm: parseFloat(pick.heightMm), name: pick.brand + ' ' + pick.model, missing, chosen: true };
+  }
+  return { mm: tallest ? tallest.h : 0, name: tallest ? tallest.name : '', missing, chosen: false };
+}
+
+// Extra mics when the back row is past the built-in mic pickup. Each Logitech mic pod adds about 4m of reach
+// (Dave); other brands use MIC_STEP_M, an ASSUMPTION, until a figure is given: each extra mic adds about
+// MIC_STEP_M of reach beyond the built-in pickup. 1-2 extra mics daisy-chain; 3 or more need the mic hub.
+const MIC_STEP_M = 3;
+function micPlan(m, room) {
+  const mic = parseFloat(m.micRangeM);
+  const distM = toM(room.viewerDist, room.viewerUnit);
+  if (!mic || !distM || distM <= mic) return null;
+  const step = parseFloat(m.micStepM) || MIC_STEP_M;
+  const extra = Math.ceil((distM - mic) / step - 1e-9);
+  const max = m.maxExtraMics;
+  let how;
+  if (extra >= 3) how = 'needs the mic hub';
+  else how = 'daisy chain, no hub needed';
+  let text = 'Back row is ' + distM.toFixed(1) + 'm, past the ' + mic + 'm built-in mic pickup. Needs ' + extra + ' extra mic' + (extra > 1 ? 's' : '') + ' (' + how + ').';
+  if (max !== undefined && extra > max) text += ' ' + m.brand + ' ' + m.model + ' only takes ' + max + ' expansion mic' + (max === 1 ? '' : 's') + ': choose a larger model or add ceiling mics.';
+  return { extra, hub: extra >= 3, text };
+}
+
+// mic pickup + height line for a kit option, with a warning if the back row is past the mic range
+function kitSpec(m, room) {
+  const bits = [];
+  const mic = parseFloat(m.micRangeM);
+  const h = parseFloat(m.heightMm);
+  if (mic) bits.push('mic pickup ' + mic + 'm');
+  if (h) bits.push(Math.round(h) + 'mm tall');
+  const plan = micPlan(m, room);
+  return { text: bits.join(' \u00b7 '), warn: plan ? plan.text : '' };
+}
+
+// No wall measurement (e.g. hotel meeting rooms): size from the farthest viewer alone.
+// Display height = farthest viewer / divisor (5.3 unless overridden), then look up the real panels of that height.
+function calcDistanceOnly(room) {
+  const r = ASPECTS[room.aspect];
+  const dist = toM(room.viewerDist, room.viewerUnit);
+  const divisor = parseFloat(room.divisor) || 5.3;
+  const neededHeightM = dist / divisor;
+  const minDiagIn = mToIn(neededHeightM * Math.sqrt(1 + r * r));
+  const useReal = room.aspect === '16:9';
+  const detail = sizeIn => {
+    const real = useReal ? DISPLAYS[sizeIn] : null;
+    const heightM = real ? real.h / 1000 : (sizeIn * 0.0254) / Math.sqrt(1 + r * r);
+    const widthM = real ? real.w / 1000 : heightM * r;
+    return { sizeIn, model: real ? real.model : '', depthMm: real ? real.d : null, kg: real ? real.kg : null,
+      spareHeightMm: null, widthCm: widthM * 100, heightCm: heightM * 100,
+      totalWidthMm: widthM * 1000, leftoverWidthMm: null, leftoverPerGapMm: null };
+  };
+  // the next size down (flagged as under the rule) plus the first two at or just under the height the rule asks for
+  const below = STANDARD_SIZES.filter(s => s < minDiagIn - 2).pop();
+  const atOrAbove = STANDARD_SIZES.filter(s => s >= minDiagIn - 2).slice(0, 2);
+  const viableSizes = [below, ...atOrAbove].filter(Boolean).map(sz => Object.assign(detail(sz), { underRule: sz < minDiagIn - 2 }));
+  return {
+    distanceOnly: true, fits: true, numDisplays: 1, divisor,
+    neededHeightMm: neededHeightM * 1000, minDiagIn, maxDiagIn: Infinity,
+    recommendedIn: viableSizes.length ? viableSizes[0].sizeIn : null,
+    usableHeightMm: 0, clearanceMm: 0, clearanceNote: '', kitMissingHeight: [], largestFit: null,
+    recWidthIn: null, recHeightIn: null, totalWidthMm: null, leftoverWidthMm: null, leftoverPerGapMm: null,
+    viableSizes,
+    minViableIn: viableSizes.length ? viableSizes[0].sizeIn : null,
+    maxViableIn: viableSizes.length ? viableSizes[viableSizes.length - 1].sizeIn : null,
+  };
+}
+
+function calcDisplay(room) {
+  const r = ASPECTS[room.aspect];
+  const factor = room.contentType === 'detailed' ? 4 : 6;
+  const wallW = toM(room.wallWidth, room.wallUnit);
+  const wallH = toM(room.wallHeight, room.wallUnit);
+  const dist = toM(room.viewerDist, room.viewerUnit);
+  if (!dist) return null;
+  if (roomUnitWarning(room)) return null;
+  const ceilingM = toM(room.ceilingHeight, room.wallUnit);
+  if (!wallW && !wallH && !ceilingM) return calcDistanceOnly(room);
+  if (!wallW || (!wallH && !ceilingM)) return null;
+
+  const numDisplays = Math.max(1, parseInt(room.numDisplays) || 1);
+  // wall width is split evenly across all displays; whatever headroom is left
+  // once we round to a standard size is reported back as the gap available,
+  // rather than the installer having to guess a gap up front
+  const perDisplayWidthM = wallW / numDisplays;
+
+  // height taken up by the camera / video bar that sits above or below the screen: the tallest
+  // unit among the kit suggested for this room, so whatever sales picks will fit. The manual
+  // field can only add to this (e.g. a soundbar as well), never reduce it.
+  const kit = kitClearanceInfo(room);
+  const manualMm = parseFloat(room.clearanceMm) || 0;
+  const clearanceMm = Math.max(kit.mm, manualMm);
+  const clearanceM = clearanceMm * UNIT_TO_M.mm;
+  const displayOnlyRule = room.noKit === '1' && (ceilingM > 0 || wallH > 0);   // display only: wall height counts as measured from the floor
+  const clearanceNote = displayOnlyRule ? 'display only: bottom of the display ' + Math.round(Math.max(DISPLAY_ONLY_BOTTOM_MM, manualMm)) + 'mm from the floor' : clearanceMm <= 0 ? '' : (ceilingM > 0 ?
+    ('camera centre 1200mm from the floor, ' + Math.round(clearanceMm) + 'mm camera' + (kit.mm >= manualMm && kit.name ? ' (' + kit.name + ')' : '') + ', 10mm gap: display starts ' + Math.round(1200 + clearanceMm / 2 + 10) + 'mm from the floor') :
+    kit.mm >= manualMm ? Math.round(kit.mm) + 'mm for the ' + (kit.chosen ? 'selected' : 'tallest suggested') + ' camera (' + kit.name + ')' : Math.round(manualMm) + 'mm clearance entered');
+  // Camera rule (when a floor-to-ceiling height is given): camera centre 1200mm from the floor, then a
+  // 10mm gap between the top of the camera and the bottom of the display. Otherwise the wall height is
+  // the space actually available (e.g. above the dado trunking), so only the camera height comes off it.
+  const ceilingRule = ceilingM > 0 && clearanceMm > 0;
+  const bottomEdgeMm = displayOnlyRule ? Math.max(DISPLAY_ONLY_BOTTOM_MM, manualMm) : ceilingRule ? 1200 + clearanceMm / 2 + 10 : clearanceMm;
+  const topM = ceilingM || wallH;
+  const usableHeightM = displayOnlyRule ? topM - bottomEdgeMm / 1000 : ceilingRule ? ceilingM - bottomEdgeMm / 1000 : topM - clearanceM;
+
+  const minHeightM = dist / factor;
+  const minDiagIn = mToIn(minHeightM * Math.sqrt(1 + r * r));
+  const maxHeightM = Math.min(Math.max(usableHeightM, 0), perDisplayWidthM / r);
+  const maxDiagIn = mToIn(maxHeightM * Math.sqrt(1 + r * r));
+  const fits = minDiagIn <= maxDiagIn;
+
+  // a standard size this much under the strict legibility minimum is fine in
+  // practice (matches what's actually used on site), so it still counts as viable
+  const TOLERANCE_IN = 2;
+  // for 16:9 use the real panel outer size (bezel included); other aspects use the maths only
+  const useReal = room.aspect === '16:9';
+  const realFits = s => {
+    const d = DISPLAYS[s];
+    if (!useReal || !d) return true;
+    return d.w * numDisplays <= wallW * 1000 + 0.5 && d.h <= usableHeightM * 1000 + 0.5;
+  };
+  const fittingSizes = STANDARD_SIZES.filter(s => s <= maxDiagIn + (useReal ? 3 : 0) && realFits(s));
+  const viableStandardSizes = fittingSizes.filter(s => s >= minDiagIn - TOLERANCE_IN).sort((a, b) => a - b);
+
+  // build the full detail (width/height/leftover space) for a given diagonal
+  function sizeDetail(sizeIn) {
+    const real = useReal ? DISPLAYS[sizeIn] : null;
+    const heightM = real ? real.h / 1000 : (sizeIn * 0.0254) / Math.sqrt(1 + r * r);
+    const widthM = real ? real.w / 1000 : heightM * r;
+    const totalWidthM = widthM * numDisplays;
+    const leftoverM = Math.max(wallW - totalWidthM, 0);
+    const leftoverPerGapM = numDisplays > 1 ? leftoverM / (numDisplays - 1) : null;
+    return {
+      sizeIn, model: real ? real.model : '', depthMm: real ? real.d : null, kg: real ? real.kg : null,
+      spareHeightMm: Math.max(usableHeightM * 1000 - heightM * 1000, 0),
+      widthCm: widthM * 100, heightCm: heightM * 100,
+      totalWidthMm: totalWidthM * 1000,
+      leftoverWidthMm: leftoverM * 1000,
+      leftoverPerGapMm: leftoverPerGapM !== null ? leftoverPerGapM * 1000 : null,
+    };
+  }
+
+  // budget range: every standard size that's viable, smallest to largest, so
+  // sales can pick anywhere in the range depending on budget rather than
+  // asking for a single "the" answer
+  const viableSizes = viableStandardSizes.map(sizeDetail);
+
+  let recommendedIn = null;
+  if (fits) {
+    if (viableStandardSizes.length) {
+      recommendedIn = viableStandardSizes.reduce((best, s) =>
+        Math.abs(s - minDiagIn) < Math.abs(best - minDiagIn) ? s : best, viableStandardSizes[0]);
+    } else if (fittingSizes.length) {
+      // nothing within tolerance of the strict minimum, but something still fits the wall
+      recommendedIn = fittingSizes[fittingSizes.length - 1];
+    } else {
+      // no standard size fits at all — fall back to a custom/non-standard size
+      recommendedIn = Math.min(Math.ceil(minDiagIn), maxDiagIn);
+    }
+  }
+  const recDetail = recommendedIn ? sizeDetail(recommendedIn) : null;
+
+  // only used when the size the room needs does not fit: the biggest standard panel the space
+  // will take, and how far back the farthest viewer could then sit
+  let largestFit = null;
+  if (!fits && fittingSizes.length) {
+    const lf = sizeDetail(fittingSizes[fittingSizes.length - 1]);
+    largestFit = Object.assign(lf, { maxViewerM: (lf.heightCm / 100) * factor });
+  }
+
+  return {
+    minDiagIn, maxDiagIn, fits, recommendedIn, recDetail, numDisplays, largestFit,
+    usableHeightMm: usableHeightM * 1000,
+    clearanceMm: bottomEdgeMm, clearanceNote, kitMissingHeight: kit.missing,
+    ceilingRule, cameraMm: clearanceMm, cameraName: kit.mm >= manualMm ? kit.name : '', topMm: topM * 1000,
+    recWidthIn: recDetail ? mToIn(recDetail.widthCm / 100) : null,
+    recHeightIn: recDetail ? mToIn(recDetail.heightCm / 100) : null,
+    totalWidthMm: recDetail ? recDetail.totalWidthMm : null,
+    leftoverWidthMm: recDetail ? recDetail.leftoverWidthMm : null,
+    leftoverPerGapMm: recDetail ? recDetail.leftoverPerGapMm : null,
+    viableSizes,
+    minViableIn: viableSizes.length ? viableSizes[0].sizeIn : null,
+    maxViableIn: viableSizes.length ? viableSizes[viableSizes.length - 1].sizeIn : null,
+  };
+}
+
+function calcProjector(room, calc) {
+  if (!calc || !calc.recommendedIn || room.displayType !== 'projector') return null;
+  const throwDistM = toM(room.projectorThrowDist, room.projectorThrowUnit);
+  if (!throwDistM) return null;
+  const widthM = calc.recWidthIn * 0.0254;
+  const throwRatio = throwDistM / widthM;
+  let category;
+  if (throwRatio < 0.4) category = 'Ultra-short throw';
+  else if (throwRatio < 1.0) category = 'Short throw';
+  else if (throwRatio <= 2.2) category = 'Standard throw';
+  else category = 'Long throw';
+  return { throwRatio, category };
+}
+
+function getEquipmentMatches(room, equipment, brandPref) {
+  // "display only" rooms (e.g. call centre screens) have no camera or meeting kit
+  if (room.noKit === '1') return [];
+  let matches = equipment.filter(e =>
+    room.headcount !== '' && room.headcount !== undefined &&
+    parseInt(room.headcount || 0) >= e.minHead &&
+    parseInt(room.headcount || 0) <= e.maxHead &&
+    (room.platform === 'none' || e.platforms.includes(room.platform))
+  );
+  const brand = room.brand || brandPref;
+  if (brand && brand !== 'none') {
+    matches = matches.filter(e => e.brand === brand);
+    // with a brand chosen the app picks the smallest model that covers the farthest viewer's mic distance
+    const distM = toM(room.viewerDist, room.viewerUnit);
+    const covers = matches.filter(e => !parseFloat(e.micRangeM) || parseFloat(e.micRangeM) >= distM);
+    const rank = e => (e.tier !== undefined ? e.tier : e.maxHead);
+    if (covers.length) matches = [covers.slice().sort((a, b) => rank(a) - rank(b))[0]];
+    else if (matches.length) matches = [matches.slice().sort((a, b) => parseFloat(b.micRangeM) - parseFloat(a.micRangeM))[0]];
+  }
+  return matches;
+}
+
+const emptyRoom = (projectId) => ({
+  id: uid(), projectId, name: '', wallWidth: '', wallHeight: '', wallUnit: 'mm',
+  clearanceMm: '0',
+  aspect: '16:9', contentType: 'general', viewerDist: '', viewerUnit: 'm',
+  headcount: '', platform: 'none',
+  displayType: 'panel', projectorThrowDist: '', projectorThrowUnit: 'm',
+  numDisplays: '1', noKit: '', siteId: '', divisor: '', ceilingHeight: '', cameraChoice: '', brand: '', roomWidth: '', roomLength: '', presenterCam: '', ceilingAudio: '', existingSize: '',
+});
+
+// preserves focus + cursor position across a full re-render, so typing doesn't
+// get interrupted (mobile keyboards close if the focused element is replaced)
+function withFocusPreserved(mutateFn) {
+  const active = document.activeElement;
+  const id = active && active.id;
+  let start = null, end = null;
+  try {
+    if (active && typeof active.selectionStart === 'number') { start = active.selectionStart; end = active.selectionEnd; }
+  } catch (e) { /* some input types don't support selection */ }
+  mutateFn();
+  if (id) {
+    const el = document.getElementById(id);
+    if (el) {
+      el.focus();
+      if (start !== null && el.setSelectionRange) {
+        try { el.setSelectionRange(start, end); } catch (e) {}
+      }
+    }
+  }
+}
+
+// ---------- state ----------
+let state = {
+  loaded: false,
+  projects: [],
+  rooms: [],
+  equipment: DEFAULT_EQUIPMENT,
+  view: 'list',
+  currentProjectId: null,
+  currentRoom: null,
+  error: '',
+};
+
+// Plain browser storage local to this device/browser — works when the file
+// is opened directly (from a home-screen shortcut, file manager, etc.)
+// rather than through a hosted preview.
+const STORAGE_PREFIX = 'av-room-sizing:';
+
+// some viewers/browsers block localStorage entirely (even just touching it can throw),
+// so every access is wrapped and falls back to memory — the app still opens and works,
+// it just can't remember anything after closing
+let storageOk = true;
+const memoryStore = {};
+function storeGet(key) {
+  try { return localStorage.getItem(STORAGE_PREFIX + key); }
+  catch (e) { storageOk = false; return memoryStore[key] || null; }
+}
+function storeSet(key, value) {
+  memoryStore[key] = value;
+  try { localStorage.setItem(STORAGE_PREFIX + key, value); return true; }
+  catch (e) { storageOk = false; return false; }
+}
+
+async function loadAll() {
+  try {
+    const p = storeGet('projects');
+    const r = storeGet('rooms');
+    const e = storeGet('equipment-table');
+    if (p) state.projects = JSON.parse(p);
+    if (r) state.rooms = JSON.parse(r);
+    if (e) {
+      if (storeGet('equipment-version') === String(EQUIPMENT_VERSION)) state.equipment = JSON.parse(e);
+      else {
+        // kit list saved by an older version of the app: swap to the current list once
+        storeSet('equipment-table', JSON.stringify(DEFAULT_EQUIPMENT));
+        storeSet('equipment-version', String(EQUIPMENT_VERSION));
+      }
+    }
+  } catch (err) {
+    state.error = 'Saved data looked damaged, so starting fresh.';
+  }
+  if (!storageOk) state.error = "This viewer is blocking saving — the app works but won't remember projects. Open the file in Chrome to fix that.";
+  state.loaded = true;
+  render();
+}
+
+function persist(key, data) {
+  const ok = storeSet(key, JSON.stringify(data));
+  if (!ok && !state.error) {
+    state.error = "Couldn't save — this viewer is blocking storage. Open the file in Chrome (not private mode).";
+    render();
+  }
+}
+function saveProjects() { persist('projects', state.projects); }
+function saveRooms() { persist('rooms', state.rooms); }
+function saveEquipment() { persist('equipment-table', state.equipment); storeSet('equipment-version', String(EQUIPMENT_VERSION)); }
+
+// ---------- elevation drawing (line drawing of the wall, display(s) and camera) ----------
+// real sizes (mm) where the project notes have them; anything else is a plain box at a nominal width
+function cameraShape(name, camH) {
+  if (/rally plus/i.test(name)) return { type: 'plus', w: 152, real: true, spW: 449, spH: 103 };
+  if (/s90|uvc86/i.test(name)) return { type: 'bar', w: 210, real: true, count: 2, gap: 150, note: 'Two cameras 150mm apart, 75mm either side of the centre line.' };
+  if (/meetingbar a50/i.test(name)) return { type: 'bar', w: 910, real: true };
+  if (/meetingbar a40/i.test(name)) return { type: 'bar', w: 650, real: true };
+  if (/panacast 50/i.test(name)) return { type: 'bar', w: 650, real: true };
+  if (/rally bar mini/i.test(name)) return { type: 'bar', w: 719, real: true };
+  if (/rally bar/i.test(name)) return { type: 'bar', w: 910, real: true };
+  return { type: 'bar', w: 0, real: false };
+}
+
+// outer size of a panel for any diagonal: real Sony outer size for 16:9, plain maths for other aspects
+function panelDims(sizeIn, aspect) {
+  const r = ASPECTS[aspect] || ASPECTS['16:9'];
+  const real = aspect === '16:9' ? DISPLAYS[sizeIn] : null;
+  const h = real ? real.h : (sizeIn * 25.4) / Math.sqrt(1 + r * r);
+  const w = real ? real.w : h * r;
+  return { sizeIn, widthCm: w / 10, heightCm: h / 10 };
+}
+
+// The elevation is always drawn. Whatever the room is missing (wall size, ceiling, a size that fits) is
+// worked around and said in the caption, so there is always something to hand over.
+function elevationModel(room, calc, sizeIn) {
+  const d = panelDims(sizeIn, room.aspect);
+  const n = Math.max(1, parseInt(room.numDisplays) || 1);
+  const dw = d.widthCm * 10, dh = d.heightCm * 10;
+  const Wi = toM(room.wallWidth, room.wallUnit) * 1000;
+  const ceilM = toM(room.ceilingHeight, room.wallUnit);
+  const wallHM = toM(room.wallHeight, room.wallUnit);
+  const Hi = (ceilM || wallHM) * 1000;
+  const kit = kitClearanceInfo(room);
+  const camH = Math.max(kit.mm, 0);
+  const manual = parseFloat(room.clearanceMm) || 0;
+  const clearMm = Math.max(camH, manual);
+  const ceilingRule = ceilM > 0 && clearMm > 0 && room.noKit !== '1';
+  const displayOnlyRule = room.noKit === '1' && (ceilM > 0 || wallHM > 0);
+  const fromFloor = ceilingRule || displayOnlyRule;
+  const clear = displayOnlyRule ? Math.max(DISPLAY_ONLY_BOTTOM_MM, manual) : ceilingRule ? 1200 + clearMm / 2 + 10 : clearMm;   // floor (or bottom of the space) up to the bottom edge of the display
+  const wallKnown = Wi > 0 && Hi > 0;
+  const W = Wi > 0 ? Wi : n * dw * 1.3;
+  const H = Hi > 0 ? Hi : clear + dh + Math.max(250, dh * 0.2);
+  const fs = Math.max(W, H) * 0.026, off = fs * 1.8, tick = fs * 0.4;
+  const S = [];
+  const R = (x, y, w, h, k) => S.push({ t: 'rect', x, y, w, h, k });
+  const RR = (x, y, w, h, r, k, fill) => S.push({ t: 'rrect', x, y, w, h, r, k, fill: !!fill });
+  const L = (x1, y1, x2, y2, k) => S.push({ t: 'line', x1, y1, x2, y2, k });
+  const C = (x, y, r, k) => S.push({ t: 'circle', x, y, r, k });
+  const T = (x, y, str, o) => S.push(Object.assign({ t: 'text', x, y, s: str, a: 'm' }, o || {}));
+  const hdim = (x1, x2, y, label, dir) => {      // dir -1 = text above the line, +1 = below
+    L(x1, y, x2, y, 'dim'); L(x1, y - tick, x1, y + tick, 'dim'); L(x2, y - tick, x2, y + tick, 'dim');
+    T((x1 + x2) / 2, dir < 0 ? y - fs * 0.45 : y + fs * 1.25, label);
+  };
+  const vdim = (x, y1, y2, label, dir) => {      // dir -1 = text left of the line, +1 = right
+    L(x, y1, x, y2, 'dim'); L(x - tick, y1, x + tick, y1, 'dim'); L(x - tick, y2, x + tick, y2, 'dim');
+    T(dir < 0 ? x - fs * 0.5 : x + fs * 1.1, (y1 + y2) / 2, label, { rot: 1 });
+  };
+
+  const gx0 = (W - n * dw) / 2, gx1 = gx0 + n * dw;   // displays butt up to each other, centred on the wall
+  const dy = H - clear - dh;
+  const yTop = wallKnown ? Math.min(0, dy) : dy;
+  const xL = wallKnown ? Math.min(0, gx0) : gx0, xR = wallKnown ? Math.max(W, gx1) : gx1;
+
+  if (wallKnown) R(0, 0, W, H, 'wall');
+  if (clear > 0) R(Math.min(0, gx0), H - clear, Math.max(W, gx1) - Math.min(0, gx0), clear, 'zone');
+
+  for (let i = 0; i < n; i++) {
+    const x = gx0 + i * dw;
+    const ins = Math.min(dw, dh) * 0.025;
+    R(x, dy, dw, dh, 'display');
+    R(x + ins, dy + ins, dw - 2 * ins, dh - 2 * ins, 'screen');
+    T(x + dw / 2, dy + dh * 0.4, sizeIn + '"', { b: 1, big: 1 });
+    L(x, dy, x, yTop - off + tick, 'ext'); L(x + dw, dy, x + dw, yTop - off + tick, 'ext');
+    hdim(x, x + dw, yTop - off, Math.round(dw), -1);
+  }
+  const insideLeft = gx0 - xL > fs * 3.2 && wallKnown;
+  const dhX = insideLeft ? gx0 - fs * 1.6 : xL - off * 2;
+  L(dhX - tick, dy, gx0, dy, 'ext'); L(dhX - tick, dy + dh, gx0, dy + dh, 'ext');
+  vdim(dhX, dy, dy + dh, Math.round(dh), -1);
+
+  const cs = camH > 0 ? cameraShape(kit.name || '', camH) : null;
+  if (cs && cs.type === 'plus') {
+    const sy = H - clear;                       // Rally Plus speakers hang under the display, outer edges in line with the display edges
+    [gx0, gx1 - cs.spW].forEach(sx => {
+      RR(sx, sy, cs.spW, cs.spH, 14, 'speaker', true);
+      T(sx + cs.spW / 2, sy + cs.spH / 2 + Math.min(fs * 0.75, cs.spH * 0.5) * 0.35, cs.spW + ' x ' + cs.spH, { sz: Math.min(fs * 0.75, cs.spH * 0.5) });
+    });
+  }
+  if (cs) {
+    const camW = cs.real ? cs.w : Math.min(700, W * 0.4);
+    const cx = W / 2, cy = H - (ceilingRule ? 1200 : camH / 2);
+    if (ceilingRule) {
+      L(xL, cy, xR, cy, 'centre');
+      T(xL + fs * 0.5, cy - fs * 0.4, '1200 FFL', { a: 's' });
+    }
+    const xs = cs.count === 2 ? [cx - cs.gap / 2 - camW / 2, cx + cs.gap / 2 + camW / 2] : [cx];   // centres; two cameras sit either side of the centre line
+    xs.forEach(px => {
+      if (cs.type === 'plus') {
+        RR(px - camW / 2, cy - camH / 2, camW, camH, 24, 'camera', true);
+        C(px, cy - camH * 0.12, camW * 0.3, 'camera');
+        C(px, cy - camH * 0.12, camW * 0.14, 'camera');
+      } else {
+        RR(px - camW / 2, cy - camH / 2, camW, camH, Math.min(camH * 0.3, 18), 'camera', true);
+        C(px, cy, Math.min(camH * 0.18, fs * 0.6), 'camera');
+      }
+      if (cs.real) hdim(px - camW / 2, px + camW / 2, cy + camH / 2 + fs * 1.0, Math.round(camW), 1);
+    });
+    vdim(xs[xs.length - 1] + camW / 2 + fs * 1.2, cy - camH / 2, cy + camH / 2, Math.round(camH), 1);
+    if (cs.count === 2) hdim(cx - cs.gap / 2, cx + cs.gap / 2, cy + camH / 2 + fs * 3.4, cs.gap, 1);
+  }
+
+  let bottomY = H + fs * 0.5;
+  if (wallKnown) {
+    const bY = H + off;
+    hdim(0, W, bY, Math.round(W) + ' wide', 1);
+    vdim(xL - off, 0, H, Math.round(H) + (ceilM > 0 && fromFloor ? ' ceiling' : ' high'), -1);
+    if (clear > 0) vdim(xR + off, H - clear, H, Math.round(clear), 1);
+    bottomY = bY;
+  } else if (clear > 0) {
+    vdim(xR + off, H - clear, H, Math.round(clear), 1);
+  }
+
+  const caption = [];
+  const widthOk = !(Wi > 0) || n * dw <= Wi + 0.5, heightOk = !(Hi > 0) || clear + dh <= Hi + 0.5;
+  if (!widthOk || !heightOk) caption.push('DOES NOT FIT: this size is drawn as it would sit, but it is too ' + (!widthOk && !heightOk ? 'wide and too tall' : !widthOk ? 'wide' : 'tall') + ' for the space measured.');
+  if (!wallKnown) caption.push((Wi > 0 ? '' : 'Wall width') + (Wi > 0 || Hi > 0 ? '' : ' and ') + (Hi > 0 ? '' : 'wall height or ceiling') + ' not entered, so the wall is not drawn.');
+  if (displayOnlyRule) caption.push('Display only: bottom of the display ' + Math.round(clear) + 'mm from the floor.');
+  if (ceilingRule) caption.push('Camera centre 1200mm from the floor, 10mm gap to the bottom of the display.');
+  if (n > 1) caption.push('Displays butted together.');
+  if (cs) {
+    caption.push('Camera' + (kit.name ? ': ' + kit.name + ',' : '') + ' ' + Math.round(camH) + 'mm tall' + (cs.real ? '' : ' (drawn as a plain box at a nominal width)') + '.');
+    if (cs.note) caption.push(cs.note);
+    if (cs.type === 'plus') caption.push('Speakers 449 x 103mm, hung directly under the display, outer edges in line with the display edges.');
+  } else if (room.noKit !== '1') {
+    caption.push('No camera chosen yet (enter a headcount or pick a brand).');
+  }
+  if (clear > 0) caption.push('Display bottom edge ' + Math.round(clear) + 'mm up' + (fromFloor ? ' from the floor' : ' from the bottom of the space') + '.');
+  return { sizeIn, W, H, fs, shapes: S, caption: caption.join(' '),
+    bounds: { x0: xL - (insideLeft ? off : off * 2) - fs * 2, y0: yTop - off - fs * 1.4, x1: xR + off + fs * 2.6, y1: bottomY + fs * 2.4 } };
+}
+
+function elevationSvg(m) {
+  const b = m.bounds, fs = m.fs, sw = fs * 0.1;
+  const dash = (fs * 0.5).toFixed(1) + ' ' + (fs * 0.3).toFixed(1);
+  const style = {
+    wall: 'stroke-width="' + (sw * 1.6) + '"',
+    zone: 'stroke-width="' + sw + '" stroke-dasharray="' + dash + '" opacity="0.55"',
+    display: 'stroke-width="' + (sw * 1.5) + '"',
+    screen: 'stroke-width="' + (sw * 0.6) + '" opacity="0.6"',
+    camera: 'stroke-width="' + (sw * 1.3) + '"',
+    speaker: 'stroke-width="' + (sw * 1.2) + '"',
+    centre: 'stroke-width="' + (sw * 0.7) + '" stroke-dasharray="' + dash + '" opacity="0.6"',
+    dim: 'stroke-width="' + (sw * 0.7) + '" opacity="0.8"',
+    ext: 'stroke-width="' + (sw * 0.5) + '" opacity="0.5"',
+    spk: 'stroke-width="' + (sw * 1.2) + '"',
+    mic: 'stroke-width="' + (sw * 1.2) + '"',
+    cov: 'stroke-width="' + (sw * 0.5) + '" stroke-dasharray="' + dash + '" opacity="0.4"',
+    scov: 'stroke-width="' + (sw * 0.8) + '" stroke="#f59e0b" opacity="0.85"',
+    view: 'stroke-width="' + (sw * 0.7) + '" stroke-dasharray="' + dash + '" opacity="0.7"',
+  };
+  const f = v => Math.round(v * 10) / 10;
+  const cid = 'rc' + Math.floor(Math.random() * 1e9);
+  const defs = m.clip ? '<defs><clipPath id="' + cid + '"><rect x="' + f(m.clip.x) + '" y="' + f(m.clip.y) + '" width="' + f(m.clip.w) + '" height="' + f(m.clip.h) + '"/></clipPath></defs>' : '';
+  const parts = m.shapes.map(sh => {
+    if (sh.t === 'rect') return '<rect x="' + f(sh.x) + '" y="' + f(sh.y) + '" width="' + f(sh.w) + '" height="' + f(sh.h) + '" ' + style[sh.k] + '/>';
+    if (sh.t === 'rrect') return '<rect' + (sh.fill ? ' class="mask"' : '') + ' x="' + f(sh.x) + '" y="' + f(sh.y) + '" width="' + f(sh.w) + '" height="' + f(sh.h) + '" rx="' + f(sh.r) + '" ' + style[sh.k] + '/>';
+    if (sh.t === 'line') return '<line x1="' + f(sh.x1) + '" y1="' + f(sh.y1) + '" x2="' + f(sh.x2) + '" y2="' + f(sh.y2) + '" ' + style[sh.k] + '/>';
+    if (sh.t === 'circle') return '<circle' + ((sh.k === 'cov' || sh.k === 'scov') && m.clip ? ' clip-path="url(#' + cid + ')"' : '') + ' cx="' + f(sh.x) + '" cy="' + f(sh.y) + '" r="' + f(sh.r) + '" ' + style[sh.k] + '/>';
+    const anchor = sh.a === 'm' ? 'middle' : sh.a === 'e' ? 'end' : 'start';
+    const size = sh.sz ? sh.sz : sh.big ? fs * 1.5 : fs;
+    const tf = sh.rot ? ' transform="rotate(-90 ' + f(sh.x) + ' ' + f(sh.y) + ')"' : '';
+    return '<text x="' + f(sh.x) + '" y="' + f(sh.y + (sh.rot ? fs * 0.35 : 0)) + '" font-size="' + f(size) + '" text-anchor="' + anchor + '"' + (sh.b ? ' font-weight="700"' : '') + ' fill="currentColor" stroke="none"' + tf + '>' + esc(sh.s) + '</text>';
+  }).join('');
+  return '<svg viewBox="' + f(b.x0) + ' ' + f(b.y0) + ' ' + f(b.x1 - b.x0) + ' ' + f(b.y1 - b.y0) + '" style="width:100%; max-width:560px; height:auto; display:block; margin:0 auto" role="img" aria-label="Elevation drawing" fill="none" stroke="currentColor" stroke-linejoin="round">' + defs + parts + '</svg>';
+}
+
+// Existing display check: what the room really needs versus what is already on the wall
+function existingCheck(room, calc) {
+  const E = parseFloat(room.existingSize);
+  if (!E) return null;
+  const r = ASPECTS[room.aspect] || ASPECTS['16:9'];
+  let minDiag = calc && calc.minDiagIn;
+  if (!minDiag) {
+    const dist = toM(room.viewerDist, room.viewerUnit);
+    if (!(dist > 0)) return { level: 'none', text: 'Existing display ' + E + '": enter the farthest viewer to check it against the room.' };
+    minDiag = mToIn((dist / (room.contentType === 'detailed' ? 4 : 6)) * Math.sqrt(1 + r * r));
+  }
+  const needed = STANDARD_SIZES.find(sz => sz >= minDiag - 2) || STANDARD_SIZES[STANDARD_SIZES.length - 1];
+  const distTxt = room.viewerDist ? room.viewerDist + room.viewerUnit : 'the farthest viewer';
+  const maxDiag = calc && calc.maxDiagIn;
+  const spaceNote = (calc && !calc.distanceOnly && ((calc.largestFit && calc.largestFit.sizeIn < needed) || (maxDiag && maxDiag < needed - 2)))
+    ? ' The space measured only takes ' + (calc.largestFit ? calc.largestFit.sizeIn : Math.floor(maxDiag)) + '" though.' : '';
+  if (E < needed - 0.5) return { level: 'small', text: 'Existing ' + E + '" display is too small for this room: it needs a ' + needed + '" (at least ' + minDiag.toFixed(1) + '" legible from ' + distTxt + ').' + spaceNote };
+  if (maxDiag && !(calc && calc.distanceOnly) && E > maxDiag + 0.5) return { level: 'big', text: 'Existing ' + E + '" display is too big for the space measured (largest that fits is about ' + Math.floor(maxDiag) + '").' };
+  return { level: 'ok', text: 'Existing ' + E + '" display is fine for this room (it needs at least ' + needed + '").' };
+}
+
+function elevationSizes(calc, room) {
+  if (calc && calc.viableSizes && calc.viableSizes.length) return calc.viableSizes.map(x => x.sizeIn);
+  if (calc && calc.largestFit) return [calc.largestFit.sizeIn];
+  if (calc && calc.fits && calc.recDetail) return [calc.recDetail.sizeIn];
+  // nothing fits (or not enough entered to size it): draw the size the viewing distance asks for, or 55" if there is no distance yet
+  const r = ASPECTS[(room && room.aspect) || '16:9'] || ASPECTS['16:9'];
+  let minDiag = calc && calc.minDiagIn;
+  if (!minDiag && room) {
+    const dist = toM(room.viewerDist, room.viewerUnit);
+    if (dist > 0) minDiag = mToIn((dist / (room.contentType === 'detailed' ? 4 : 6)) * Math.sqrt(1 + r * r));
+  }
+  if (!minDiag) return [55];
+  return [STANDARD_SIZES.find(sz => sz >= minDiag - 2) || STANDARD_SIZES[STANDARD_SIZES.length - 1]];
+}
+
+function cameraChips(room) {
+  if (room.noKit === '1') return '';
+  const proj = state.projects.find(p => p.id === room.projectId);
+  const cams = getEquipmentMatches(room, state.equipment, proj ? proj.brandPref : 'none').filter(c => parseFloat(c.heightMm) > 0);
+  if (cams.length < 2) return '';
+  const cur = cams.some(c => c.id === room.cameraChoice) ? room.cameraChoice : '';
+  const chip = (id, label, on) => '<button class="btn ' + (on ? 'btn-primary' : 'btn-ghost') + '" style="padding:0.4rem 0.8rem" data-cam="' + esc(id) + '">' + esc(label) + '</button>';
+  return '<div class="card-sub" style="margin-top:8px">Camera</div><div class="flex" style="margin:4px 0 10px; flex-wrap:wrap">' +
+    chip('', 'Tallest (fits any)', !cur) +
+    cams.map(c => chip(c.id, c.brand + ' ' + c.model + ' \u00b7 ' + Math.round(parseFloat(c.heightMm)) + 'mm', c.id === cur)).join('') + '</div>';
+}
+
+function elevationSection(room, calc) {
+  const sizes = elevationSizes(calc, room);
+  const camChips = cameraChips(room);
+  const cur = sizes.includes(state.elevSize) ? state.elevSize : sizes[sizes.length - 1];
+  const m = elevationModel(room, calc, cur);
+  const chips = sizes.length > 1 ? '<div class="flex" style="margin:6px 0 10px; flex-wrap:wrap">' + sizes.map(sz =>
+    '<button class="btn ' + (sz === cur ? 'btn-primary' : 'btn-ghost') + '" style="padding:0.4rem 0.8rem" data-elev-size="' + sz + '">' + sz + '"</button>').join('') + '</div>' : '';
+  return '<div style="margin-top:16px"><div class="result-label">Elevation</div>' + camChips + (sizes.length > 1 ? '<div class="card-sub">Display size</div>' : '') + chips +
+    '<div style="margin-top:6px">' + elevationSvg(m) + '</div>' +
+    '<div class="card-sub" style="margin-top:6px">' + esc(m.caption) + '</div></div>';
+}
+
+// ---- Room plan (looking down): displays, cameras, ceiling speakers (Yealink CS10) and ceiling mics (Yealink CM20) ----
+const LISTEN_H_MM = 1200;      // seated listening height
+const CS10_ANGLE_DEG = 120;    // CS10 nominal coverage angle
+const CM20_AREA_M2 = 30;       // one CM20 per 30 m2 (premium full-duplex capture), 3.2m radius
+const CM20_RADIUS_MM = 3200;
+const S90_MAX_CS10_DEVICES = 8;   // S90 kit: more than 8 audio devices (speakers + mics) means the speakers must be CS10-D
+function planModel(room, calc, sizeIn) {
+  const u = room.wallUnit;
+  const n = Math.max(1, parseInt(room.numDisplays) || 1);
+  const dpan = panelDims(sizeIn, room.aspect);
+  const dw = dpan.widthCm * 10;
+  const wallW = toM(room.wallWidth, u) * 1000;
+  const dist = toM(room.viewerDist, room.viewerUnit) * 1000;
+  const notes = [];
+  let D = toM(room.roomLength, u) * 1000;
+  if (!(D > 0)) { D = dist > 0 ? dist + 1000 : 6000; notes.push('Room length not entered, so ' + (dist > 0 ? 'farthest viewer + 1m' : '6m') + ' is assumed.'); }
+  let W = toM(room.roomWidth, u) * 1000;
+  if (!(W > 0)) { W = wallW > 0 ? Math.max(wallW, D * 0.6) : D * 0.75; notes.push('Room width not entered, so ' + (W / 1000).toFixed(1) + 'm is assumed.'); }
+  let H = toM(room.ceilingHeight, u) * 1000;
+  if (!(H > LISTEN_H_MM + 300)) { H = 2700; notes.push('Ceiling height not entered, so 2.7m is assumed.'); }
+  const kit = kitClearanceInfo(room);
+  const camH = Math.max(kit.mm, 0);
+  const cs = camH > 0 ? cameraShape(kit.name || '', camH) : null;
+  const isS90 = /s90/i.test(kit.name || '');
+  const audio = room.ceilingAudio === '1' || (room.ceilingAudio !== '0' && isS90);
+  const fs = Math.max(W, D) * 0.026, off = fs * 1.8, tick = fs * 0.4;
+  const S = [];
+  const R = (x, y, w, h, k) => S.push({ t: 'rect', x, y, w, h, k });
+  const RR = (x, y, w, h, r, k, fill) => S.push({ t: 'rrect', x, y, w, h, r, k, fill: !!fill });
+  const L = (x1, y1, x2, y2, k) => S.push({ t: 'line', x1, y1, x2, y2, k });
+  const C = (x, y, r, k) => S.push({ t: 'circle', x, y, r, k });
+  const T = (x, y, str, o) => S.push(Object.assign({ t: 'text', x, y, s: str, a: 'm' }, o || {}));
+  const hdim = (x1, x2, y, label, dir) => { L(x1, y, x2, y, 'dim'); L(x1, y - tick, x1, y + tick, 'dim'); L(x2, y - tick, x2, y + tick, 'dim'); T((x1 + x2) / 2, dir < 0 ? y - fs * 0.45 : y + fs * 1.25, label); };
+  const vdim = (x, y1, y2, label, dir) => { L(x, y1, x, y2, 'dim'); L(x - tick, y1, x + tick, y1, 'dim'); L(x - tick, y2, x + tick, y2, 'dim'); T(dir < 0 ? x - fs * 0.5 : x + fs * 1.1, (y1 + y2) / 2, label, { rot: 1 }); };
+
+  R(0, 0, W, D, 'wall');                       // room, display wall at the top
+  // displays butted together on the display wall, centred
+  const gx0 = (W - n * dw) / 2, dDepth = Math.max(70, fs * 0.45);
+  for (let i = 0; i < n; i++) R(gx0 + i * dw, 0, dw, dDepth, 'display');
+  T(W / 2, -fs * 0.6, (n > 1 ? n + ' x ' : '') + sizeIn + '" display' + (n > 1 ? 's' : '') + '  (display wall)', { b: 1 });
+
+  // audience camera on the display wall, in front of the displays
+  const camDepth = cs && cs.type === 'plus' ? 152 : 130;
+  if (cs) {
+    const camW = cs.real ? cs.w : Math.min(700, W * 0.2);
+    const xs = cs.count === 2 ? [W / 2 - cs.gap / 2 - camW / 2, W / 2 + cs.gap / 2 + camW / 2] : [W / 2];
+    xs.forEach(px => RR(px - camW / 2, dDepth + 15, camW, camDepth, Math.min(camDepth * 0.25, 18), 'camera', true));
+    if (cs.type === 'plus') [gx0, gx0 + n * dw - cs.spW].forEach(sx => RR(sx, dDepth + 15, cs.spW, 80, 14, 'speaker', true));
+    T(W / 2, dDepth + camDepth + fs * 1.7, 'Audience camera', { sz: fs * 0.85 });
+  }
+  // presenter camera at the back wall, facing the front
+  if (room.presenterCam === '1') {
+    const pw = isS90 ? 210 : 200, pd = 150;
+    RR(W / 2 - pw / 2, D - pd - 15, pw, pd, 18, 'camera', true);
+    T(W / 2, D - pd - 15 - fs * 0.5, 'Presenter camera', { sz: fs * 0.85 });
+  }
+  // farthest viewer
+  if (dist > 0) {
+    const vy = Math.min(dist, D);
+    L(W * 0.08, vy, W * 0.92, vy, 'view');
+    T(W * 0.92, vy - fs * 0.4, 'Farthest viewer ' + (dist / 1000).toFixed(1) + 'm', { a: 'e', sz: fs * 0.85 });
+  }
+
+  let spk = null, mic = null, warn = '';
+  if (audio) {
+    // CS10: coverage radius at ear height from the 120 degree angle; grid pitch = radius x 1.41 so circles just meet
+    const rS = (H - LISTEN_H_MM) * Math.tan((CS10_ANGLE_DEG / 2) * Math.PI / 180);
+    const pitch = rS * Math.SQRT2;
+    const sc = Math.max(1, Math.ceil(W / pitch - 1e-9)), sr = Math.max(1, Math.ceil(D / pitch - 1e-9));
+    const nS = sc * sr;
+    const rs = Math.max(147, fs * 0.5), rm = Math.max(180, fs * 0.6);
+    // CM20: one per 30 m2
+    const area = (W * D) / 1e6;
+    const need = Math.max(1, Math.ceil(area / CM20_AREA_M2 - 1e-9));
+    let best = null;
+    for (let r = 1; r <= need; r++) {
+      const c = Math.ceil(need / r), score = (r * c - need) * 1000 + Math.abs(Math.log((W / c) / (D / r)));
+      if (!best || score < best.score) best = { r, c, score };
+    }
+    const nMneed = best.c * best.r;
+    const nM = Math.ceil(nMneed / sr) * sr;     // round the mics up so every row has the same number (even spread)
+    const spkAt = [], micAt = [];
+    // Layout as built on site: rows running left to right across the room, speakers and mics evenly interleaved
+    // (e.g. speaker / mic / speaker / mic / speaker), then the same again in each row further back.
+    // Rows come from the speaker coverage; the mics are shared out between the rows.
+    const rowsN = sr;
+    for (let j = 0; j < rowsN; j++) {
+      const a = sc;                                                           // speakers in this row
+      const b = Math.floor(nM / rowsN) + (j < nM % rowsN ? 1 : 0);            // mics in this row
+      const slots = a + b, y = D * (j + 0.5) / rowsN;
+      const micIdx = new Set();
+      for (let k = 0; k < b; k++) micIdx.add(Math.min(slots - 1, Math.floor((k + 0.5) * slots / b)));
+      for (let i = 0; i < slots; i++) (micIdx.has(i) ? micAt : spkAt).push([W * (i + 0.5) / slots, y]);
+    }
+    const rowsAlt = rowsN;
+    spkAt.forEach(([x, y]) => C(x, y, rS, 'scov'));
+    micAt.forEach(([x, y]) => C(x, y, CM20_RADIUS_MM, 'cov'));
+    spkAt.forEach(([x, y]) => { C(x, y, rs, 'spk'); T(x, y + rs * 0.3, 'S', { sz: rs * 0.9, b: 1 }); });
+    micAt.forEach(([x, y]) => { R(x - rm, y - rm, rm * 2, rm * 2, 'mic'); T(x, y + rm * 0.35, 'M', { sz: rm * 1.1, b: 1 }); });
+    // dimensions: centre of each device from the walls and between devices (along the first row), and row positions down the room
+    const allAt = spkAt.concat(micAt);
+    const rowYs = [...new Set(allAt.map(q => Math.round(q[1])))].sort((a, b) => a - b);
+    const row0 = allAt.filter(q => Math.round(q[1]) === rowYs[0]).map(q => q[0]).sort((a, b) => a - b);
+    const chainY = rowYs[0] + Math.max(rs, rm) * 1.9 + fs * 0.4;
+    const xsC = [0, ...row0, W];
+    row0.forEach(x => L(x, rowYs[0] + Math.max(rs, rm), x, chainY + tick, 'ext'));
+    for (let i = 0; i < xsC.length - 1; i++) hdim(xsC[i], xsC[i + 1], chainY, Math.round(xsC[i + 1] - xsC[i]), 1);
+    const ysC = [0, ...rowYs, D], dimX = W + off;
+    rowYs.forEach(y => L(row0[row0.length - 1] + Math.max(rs, rm), y, dimX + tick, y, 'ext'));
+    for (let i = 0; i < ysC.length - 1; i++) vdim(dimX, ysC[i], ysC[i + 1], Math.round(ysC[i + 1] - ysC[i]), 1);
+    spk = { count: spkAt.length, cols: sc, rows: sr, cw: W / sc, ch: D / sr, radius: rS, alt: rowsAlt };
+    mic = { count: micAt.length, area, cols: best.c, rows: best.r, need: nMneed };
+  }
+
+  hdim(0, W, D + off, Math.round(W) + ' wide', 1);
+  vdim(-off, 0, D, Math.round(D) + ' long', -1);
+
+  const caption = [];
+  caption.push('Plan view, display wall at the top.' + (cs && kit.name ? ' Audience camera: ' + kit.name + '.' : ''));
+  if (audio) {
+    const dante = spk.count + mic.count > S90_MAX_CS10_DEVICES;
+    spk.model = dante ? 'CS10-D' : 'CS10';
+    caption.push('Yealink ' + spk.model + ' ceiling speakers: ' + spk.count + ' (in ' + spk.alt + ' row' + (spk.alt > 1 ? 's' : '') + ' across the room, speakers and mics evenly spread)' + ', worked from the ' + CS10_ANGLE_DEG + '° coverage angle at a ' + (LISTEN_H_MM / 1000) + 'm listening height and a ' + (H / 1000).toFixed(1) + 'm ceiling.');
+    if (dante) warn = spk.count + ' speakers + ' + mic.count + ' mics = ' + (spk.count + mic.count) + ' audio devices, more than ' + S90_MAX_CS10_DEVICES + ', so the speakers must be CS10-D (Dante), not CS10.';
+    caption.push('Yealink CM20 ceiling mics: ' + mic.count + ' (one per ' + CM20_AREA_M2 + ' m2 needs ' + mic.need + ' for the ' + mic.area.toFixed(1) + ' m2 room' + (mic.count > mic.need ? ', rounded up to ' + mic.count + ' so every row has the same number' : '') + '). Dashed rings show the CM20 3.2m pick-up radius; amber rings show each CS10 speaker\'s ' + (spk.radius / 1000).toFixed(1) + 'm coverage at ear height. Dimensions are to the device centres, from the walls and between devices. CM20 needs a PoE+ switch with EEE off.');
+  } else {
+    caption.push('Ceiling speakers and mics not shown (set "Ceiling speakers & mics" to Yes to add Yealink CS10 / CM20).');
+  }
+  caption.push(...notes);
+  return { sizeIn, W, H: D, fs, shapes: S, caption: caption.join(' '), warn, title: 'ROOM PLAN', clip: { x: 0, y: 0, w: W, h: D },
+    bounds: { x0: -off - fs * 2.2, y0: -fs * 2.2, x1: W + (audio ? off + fs * 2.4 : fs * 1.5), y1: D + off + fs * 2.4 } };
+}
+
+function planSection(room, calc) {
+  const sizes = elevationSizes(calc, room);
+  const cur = sizes.includes(state.elevSize) ? state.elevSize : sizes[sizes.length - 1];
+  const m = planModel(room, calc, cur);
+  return '<div style="margin-top:16px"><div class="result-label">Room plan</div><div style="margin-top:6px">' + elevationSvg(m) + '</div>' +
+    (m.warn ? '<div style="margin-top:6px; color:#e53935; font-weight:700; font-size:0.85rem">' + esc(m.warn) + '</div>' : '') +
+    '<div class="card-sub" style="margin-top:6px">' + esc(m.caption) + '</div></div>';
+}
+
+// ---------- actions ----------
+function goList() { state.view = 'list'; state.error=''; render(); }
+function goSettings() { state.view = 'settings'; render(); }
+function goProject(id) { state.confirmDelete = null; state.currentProjectId = id; state.view = 'project'; state.error=''; render(); }
+
+function createProject() {
+  const input = document.getElementById('new-project-name');
+  const name = input.value.trim();
+  if (!name) return;
+  const p = { id: uid(), name, brandPref: 'none', siteAddress: '', contactName: '', contactPhone: '', createdAt: Date.now() };
+  state.projects.unshift(p);
+  saveProjects();
+  goProject(p.id);
+}
+
+// sites: one project can have several sites (name + address). Older projects only had a single address.
+function ensureSites(proj) {
+  if (!proj) return [];
+  if (!Array.isArray(proj.sites)) {
+    proj.sites = proj.siteAddress ? [{ id: uid(), name: '', address: proj.siteAddress }] : [];
+    saveProjects();
+  }
+  return proj.sites;
+}
+// rooms grouped by site, in site order; rooms with no (or a removed) site go in the first site
+function roomsBySite(proj, rooms) {
+  const sites = ensureSites(proj);
+  if (!sites.length) return [{ site: null, rooms }];
+  const groups = sites.map(site => ({ site, rooms: [] }));
+  rooms.forEach(r => {
+    const g = groups.find(g => g.site.id === r.siteId) || groups[0];
+    g.rooms.push(r);
+  });
+  return groups.filter(g => g.rooms.length || sites.length === 1);
+}
+function siteLabel(site, i) { return (site.name || '').trim() || (site.address || '').trim().split(/[,\n]/)[0] || ('Site ' + (i + 1)); }
+
+function deleteProject(id) {
+  state.projects = state.projects.filter(p => p.id !== id);
+  state.rooms = state.rooms.filter(r => r.projectId !== id);
+  saveProjects(); saveRooms();
+  goList();
+}
+
+function addSite() {
+  const proj = state.projects.find(p => p.id === state.currentProjectId);
+  if (!proj) return;
+  ensureSites(proj).push({ id: uid(), name: '', address: '' });
+  saveProjects(); render();
+}
+function removeSite(id) {
+  const proj = state.projects.find(p => p.id === state.currentProjectId);
+  if (!proj) return;
+  proj.sites = ensureSites(proj).filter(s => s.id !== id);
+  saveProjects(); render();
+}
+function updateSiteField(id, field, value) {
+  const proj = state.projects.find(p => p.id === state.currentProjectId);
+  const site = proj && ensureSites(proj).find(s => s.id === id);
+  if (site) { site[field] = value; saveProjects(); }
+}
+
+function updateProjectBrand(val) {
+  const proj = state.projects.find(p => p.id === state.currentProjectId);
+  if (proj) { proj.brandPref = val; saveProjects(); render(); }
+}
+
+function updateProjectField(field, value) {
+  // no live re-render needed here (nothing on screen depends on these fields),
+  // so just update state and save — this avoids touching the DOM while typing
+  const proj = state.projects.find(p => p.id === state.currentProjectId);
+  if (proj) { proj[field] = value; saveProjects(); }
+}
+
+function openRoomForm(roomId) {
+  const existing = roomId ? state.rooms.find(r => r.id === roomId) : null;
+  state.currentRoom = existing ? { ...existing } : emptyRoom(state.currentProjectId);
+  if (!existing) {
+    const proj = state.projects.find(p => p.id === state.currentProjectId);
+    const ss = ensureSites(proj);
+    state.currentRoom.siteId = (ss.find(x => x.id === state.lastSiteId) || ss[0] || {}).id || '';
+  }
+  state.view = 'room';
+  state.error = '';
+  render();
+}
+
+function updateCurrentRoom(field, value) {
+  withFocusPreserved(() => {
+    state.currentRoom[field] = value;
+    render();
+  });
+}
+
+function saveRoom() {
+  const cr = state.currentRoom;
+  if (!cr.name.trim()) { state.error = 'Room needs a name.'; render(); return; }
+  state.error = '';
+  if (cr.siteId) state.lastSiteId = cr.siteId;
+  const idx = state.rooms.findIndex(r => r.id === cr.id);
+  if (idx >= 0) state.rooms[idx] = cr; else state.rooms.push(cr);
+  saveRooms();
+  state.view = 'project';
+  render();
+}
+
+function deleteRoom(id) {
+  state.rooms = state.rooms.filter(r => r.id !== id);
+  saveRooms();
+  render();
+}
+
+function duplicateRoom(id) {
+  const room = state.rooms.find(r => r.id === id);
+  if (!room) return;
+  const copy = { ...room, id: uid(), name: room.name + ' (copy)' };
+  state.rooms.push(copy);
+  saveRooms();
+  render();
+}
+
+function goPrint() { state.view = 'print'; render(); }
+
+// ---------- Android app (Capacitor) ----------
+const NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+const nativePlugin = name => NATIVE ? window.Capacitor.registerPlugin(name) : null;
+function toBase64(data) {
+  const bytes = typeof data === 'string' ? new TextEncoder().encode(data) : new Uint8Array(data);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+// writes the file into the app's cache, then opens the Android share sheet (save to Drive / Files, email, WhatsApp...)
+async function saveFileNative(filename, data) {
+  const Filesystem = nativePlugin('Filesystem'), Share = nativePlugin('Share');
+  const res = await Filesystem.writeFile({ path: filename, data: toBase64(data), directory: 'CACHE' });
+  try { await Share.share({ title: filename, files: [res.uri], dialogTitle: 'Save or send ' + filename }); }
+  catch (e) { if (!/cancel/i.test(String(e && e.message))) throw e; }
+  return true;
+}
+// hardware back button steps back through the screens instead of closing the app
+if (NATIVE) {
+  nativePlugin('App').addListener('backButton', () => {
+    if (state.view === 'room' || state.view === 'print') { document.body.classList.remove('print-body'); state.view = 'project'; render(); }
+    else if (state.view === 'project' || state.view === 'settings') goList();
+    else nativePlugin('App').exitApp();
+  });
+}
+
+async function saveFile(filename, data, mime) {
+  if (NATIVE) return saveFileNative(filename, data);
+  // inside the Claude app page a plain link download is blocked, so use the platform's save
+  try {
+    const dl = window.claude && window.claude.use ? await window.claude.use('downloads') : null;
+    if (dl) { await dl.save({ filename, data }); return true; }
+  } catch (e) {
+    if (e && e.code === 'declined') return true;
+    console.warn('downloads.save failed', e);
+  }
+  return false;
+}
+
+async function exportData() {
+  const payload = { projects: state.projects, rooms: state.rooms, equipment: state.equipment, exportedAt: new Date().toISOString() };
+  if (await saveFile('av-room-sizing-backup-' + new Date().toISOString().slice(0,10) + '.json', JSON.stringify(payload, null, 2))) return;
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'av-room-sizing-backup-' + new Date().toISOString().slice(0,10) + '.json';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+function triggerImport() {
+  document.getElementById('import-file-input').click();
+}
+
+function handleImportFile(fileInput) {
+  const file = fileInput.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    try {
+      const data = JSON.parse(e.target.result);
+      if (!Array.isArray(data.projects) || !Array.isArray(data.rooms)) throw new Error('bad format');
+      const projById = Object.fromEntries(state.projects.map(p => [p.id, p]));
+      data.projects.forEach(p => { projById[p.id] = p; });
+      state.projects = Object.values(projById);
+
+      const roomById = Object.fromEntries(state.rooms.map(r => [r.id, r]));
+      data.rooms.forEach(r => { roomById[r.id] = r; });
+      state.rooms = Object.values(roomById);
+
+      if (Array.isArray(data.equipment) && data.equipment.length) state.equipment = data.equipment;
+
+      saveProjects(); saveRooms(); saveEquipment();
+      state.error = '';
+      render();
+      alert('Import complete.');
+    } catch (err) {
+      state.error = 'Import failed — not a valid backup file.';
+      render();
+    }
+  };
+  reader.readAsText(file);
+  fileInput.value = '';
+}
+
+// equipment settings editing (working copy)
+let equipDraft = null;
+function openEquipSettings() {
+  equipDraft = state.equipment.map(r => ({ ...r, platforms: [...r.platforms] }));
+  goSettings();
+}
+function updateEquipRow(id, field, value) {
+  withFocusPreserved(() => {
+    const row = equipDraft.find(r => r.id === id);
+    if (row) row[field] = value;
+    render();
+  });
+}
+function toggleEquipPlatform(id, pid) {
+  const row = equipDraft.find(r => r.id === id);
+  if (!row) return;
+  const has = row.platforms.includes(pid);
+  row.platforms = has ? row.platforms.filter(p => p !== pid) : [...row.platforms, pid];
+  render();
+}
+function addEquipRow() {
+  equipDraft.push({ id: uid(), brand: '', model: '', minHead: 1, maxHead: 8, micRangeM: '', heightMm: '', platforms: ['teams'], notes: '' });
+  render();
+}
+function removeEquipRow(id) {
+  equipDraft = equipDraft.filter(r => r.id !== id);
+  render();
+}
+function saveEquipDraft() {
+  state.equipment = equipDraft;
+  saveEquipment();
+  goList();
+}
+
+// ---------- render ----------
+function render() {
+  const app = document.getElementById('app');
+  if (!state.loaded) { app.innerHTML = '<div class="screen"><p class="empty">Loading…</p></div>'; return; }
+
+  if (state.view === 'list') { app.innerHTML = renderList(); attachListEvents(); return; }
+  if (state.view === 'settings') { app.innerHTML = renderSettings(); attachSettingsEvents(); return; }
+  if (state.view === 'project') { app.innerHTML = renderProject(); attachProjectEvents(); return; }
+  if (state.view === 'room') { app.innerHTML = renderRoom(); attachRoomEvents(); return; }
+  if (state.view === 'print') { document.body.classList.add('print-body'); app.innerHTML = renderPrint(); attachPrintEvents(); return; }
+  document.body.classList.remove('print-body');
+}
+
+function renderList() {
+  const rows = state.projects.map(p => {
+    const count = state.rooms.filter(r => r.projectId === p.id).length;
+    return `<div class="card" data-id="${p.id}" data-action="open">
+      <div class="flex-between">
+        <div>
+          <div class="card-title">${esc(p.name)}</div>
+          <div class="card-sub">${count} room${count !== 1 ? 's' : ''} · ${p.brandPref === 'none' ? 'No brand preference' : esc(p.brandPref)}</div>
+        </div>
+        <span style="color:var(--text-faint)">›</span>
+      </div>
+    </div>`;
+  }).join('');
+
+  return `
+  <div class="screen">
+    <h1 style="color:var(--accent)">AV Room Sizing</h1>
+    <div class="subtitle">Display sizing &amp; kit recommendations</div>
+    <div class="flex">
+      <input id="new-project-name" placeholder="New project — customer name" />
+      <button class="btn btn-primary" id="btn-new-project">Add</button>
+    </div>
+    <div style="margin-top:20px">
+      ${state.projects.length === 0 ? '<p class="empty">No projects yet.</p>' : rows}
+    </div>
+    <button class="btn btn-ghost" style="width:100%; margin-top:24px" id="btn-settings">Equipment database</button>
+    <div class="flex" style="margin-top:10px">
+      <button class="btn btn-ghost btn-flex" id="btn-export-data">Export backup</button>
+      <button class="btn btn-ghost btn-flex" id="btn-import-data">Import backup</button>
+    </div>
+    <input type="file" id="import-file-input" accept=".json,application/json,text/plain" style="display:none" />
+    ${state.error ? `<div class="error">${esc(state.error)}</div>` : ''}
+  </div>`;
+}
+
+function attachListEvents() {
+  document.getElementById('btn-new-project').onclick = createProject;
+  document.getElementById('new-project-name').addEventListener('keydown', e => { if (e.key === 'Enter') createProject(); });
+  document.getElementById('btn-settings').onclick = openEquipSettings;
+  document.getElementById('btn-export-data').onclick = exportData;
+  document.getElementById('btn-import-data').onclick = triggerImport;
+  document.getElementById('import-file-input').addEventListener('change', e => handleImportFile(e.target));
+  document.querySelectorAll('[data-action="open"]').forEach(el => {
+    el.onclick = () => goProject(el.getAttribute('data-id'));
+  });
+}
+
+function renderProject() {
+  const proj = state.projects.find(p => p.id === state.currentProjectId);
+  if (!proj) return '<div class="screen"><p class="empty">Project not found.</p></div>';
+  const rooms = state.rooms.filter(r => r.projectId === proj.id);
+  const brandList = [...new Set(state.equipment.map(e => e.brand))].filter(Boolean);
+
+  const sites = ensureSites(proj);
+  const roomCard = room => {
+    const calc = calcDisplay(room);
+    let sub;
+    if (calc && calc.viableSizes.length) {
+      const rangeLabel = calc.minViableIn === calc.maxViableIn ? `${calc.minViableIn}"` : `${calc.minViableIn}"–${calc.maxViableIn}"`;
+      sub = `${rangeLabel}${calc.numDisplays > 1 ? ` × ${calc.numDisplays}` : ''}`;
+    } else if (calc && calc.recommendedIn) {
+      sub = `${Math.round(calc.recommendedIn)}"${calc.numDisplays > 1 ? ` × ${calc.numDisplays}` : ''}`;
+    } else if (calc) {
+      sub = "Doesn't fit wall";
+    } else {
+      sub = roomUnitWarning(room) ? 'Check wall / viewer units' : 'Incomplete';
+    }
+    if (calc && calc.distanceOnly) sub += ' · wall not checked';
+    if (room.headcount) sub += ` · up to ${esc(room.headcount)} people`;
+    return `<div class="card" style="cursor:default">
+      <div class="flex-between">
+        <div>
+          <div class="card-title">${esc(room.name)}</div>
+          <div class="card-sub">${sub}</div>
+        </div>
+        <div class="flex">
+          <button class="link-accent" data-dup="${room.id}">Duplicate</button>
+          <button class="link-accent" data-edit="${room.id}">Edit</button>
+          <button class="link-danger" data-del="${room.id}">Delete</button>
+        </div>
+      </div>
+    </div>`;
+  };
+  const groups = roomsBySite(proj, rooms);
+  const roomCards = groups.map(g => {
+    const head = (sites.length > 1 && g.site) ? `<div class="result-label" style="margin:14px 0 6px">${esc(siteLabel(g.site, sites.indexOf(g.site)))}</div>` : '';
+    return head + g.rooms.map(roomCard).join('');
+  }).join('');
+  const siteRows = sites.map((s, i) => `
+    <div class="card" style="cursor:default">
+      <input type="text" autocomplete="off" data-site-name="${s.id}" value="${esc(s.name)}" placeholder="Site name (e.g. Leeds call centre)" />
+      <input type="text" autocomplete="off" style="margin-top:8px" data-site-addr="${s.id}" value="${esc(s.address)}" placeholder="Site address" />
+      <button class="link-danger" style="margin-top:8px" data-site-del="${s.id}">Remove site</button>
+    </div>`).join('');
+
+  return `
+  <div class="screen">
+    <button class="back" id="btn-back">‹ All projects</button>
+    <h1 id="proj-title">${esc(proj.name)}</h1>
+
+    <label><span class="label-text">Project name</span>
+      <input type="text" autocomplete="off" id="p-name" value="${esc(proj.name)}" placeholder="Customer / project name" />
+    </label>
+
+    <div class="result-label" style="margin-top:10px">Sites</div>
+    ${siteRows || '<p class="empty">No sites yet.</p>'}
+    <button class="btn btn-ghost" style="width:100%; margin:6px 0 12px" id="btn-add-site">+ Add site</button>
+    <div class="row2">
+      <label><span class="label-text">Site contact</span><input type="text" autocomplete="off" id="p-contact" value="${esc(proj.contactName)}" placeholder="Contact name" /></label>
+      <label><span class="label-text">Contact phone</span><input type="text" autocomplete="off" id="p-phone" value="${esc(proj.contactPhone)}" placeholder="Phone" /></label>
+    </div>
+
+    <label>
+      <span class="label-text">Kit brand preference</span>
+      <select id="brand-pref">
+        <option value="none" ${proj.brandPref==='none'?'selected':''}>No preference — show comparison</option>
+        ${brandList.map(b => `<option value="${esc(b)}" ${proj.brandPref===b?'selected':''}>${esc(b)}</option>`).join('')}
+      </select>
+    </label>
+    <div style="margin-top:10px">
+      ${rooms.length === 0 ? '<p class="empty">No rooms added yet.</p>' : roomCards}
+    </div>
+    <div class="flex" style="margin-top:14px">
+      <button class="btn btn-primary btn-flex" id="btn-add-room">+ Add room</button>
+      <button class="btn btn-ghost btn-flex" id="btn-export" ${rooms.length===0?'disabled':''}>Export PDF</button>
+    </div>
+    ${state.confirmDelete === proj.id ? `
+      <div class="card" style="cursor:default; margin-top:20px">
+        <div class="card-title">Delete this project and all its rooms?</div>
+        <div class="flex" style="margin-top:10px">
+          <button class="btn btn-ghost btn-flex" id="btn-del-cancel">Cancel</button>
+          <button class="btn btn-primary btn-flex" style="background:var(--danger)" id="btn-del-yes">Yes, delete</button>
+        </div>
+      </div>` : `<button class="link-danger" style="margin-top:20px" id="btn-del-project">Delete project</button>`}
+  </div>`;
+}
+
+function attachProjectEvents() {
+  document.getElementById('btn-back').onclick = goList;
+  document.getElementById('p-name').addEventListener('input', e => {
+    updateProjectField('name', e.target.value);
+    const t = document.getElementById('proj-title'); if (t) t.textContent = e.target.value;
+  });
+  document.getElementById('btn-add-site').onclick = addSite;
+  document.querySelectorAll('[data-site-name]').forEach(el => el.addEventListener('input', e => updateSiteField(el.getAttribute('data-site-name'), 'name', e.target.value)));
+  document.querySelectorAll('[data-site-addr]').forEach(el => el.addEventListener('input', e => updateSiteField(el.getAttribute('data-site-addr'), 'address', e.target.value)));
+  document.querySelectorAll('[data-site-del]').forEach(el => el.onclick = () => removeSite(el.getAttribute('data-site-del')));
+  document.getElementById('p-contact').addEventListener('input', e => updateProjectField('contactName', e.target.value));
+  document.getElementById('p-phone').addEventListener('input', e => updateProjectField('contactPhone', e.target.value));
+  document.getElementById('brand-pref').onchange = e => updateProjectBrand(e.target.value);
+  document.getElementById('btn-add-room').onclick = () => openRoomForm(null);
+  document.getElementById('btn-export').onclick = goPrint;
+  const delBtn = document.getElementById('btn-del-project');
+  if (delBtn) delBtn.onclick = () => { state.confirmDelete = state.currentProjectId; render(); };
+  const delNo = document.getElementById('btn-del-cancel');
+  if (delNo) delNo.onclick = () => { state.confirmDelete = null; render(); };
+  const delYes = document.getElementById('btn-del-yes');
+  if (delYes) delYes.onclick = () => { state.confirmDelete = null; deleteProject(state.currentProjectId); };
+  document.querySelectorAll('[data-edit]').forEach(el => el.onclick = () => openRoomForm(el.getAttribute('data-edit')));
+  document.querySelectorAll('[data-del]').forEach(el => el.onclick = () => deleteRoom(el.getAttribute('data-del')));
+  document.querySelectorAll('[data-dup]').forEach(el => el.onclick = () => duplicateRoom(el.getAttribute('data-dup')));
+}
+
+function renderRoom() {
+  const room = state.currentRoom;
+  const proj = state.projects.find(p => p.id === room.projectId);
+  const calc = calcDisplay(room);
+  const matches = getEquipmentMatches(room, state.equipment, proj?.brandPref);
+
+  let resultHtml = '';
+  if (calc) {
+    const perDisplayLabel = calc.numDisplays > 1 ? ` — per display (× ${calc.numDisplays})` : '';
+    if (calc.distanceOnly) {
+      const rl = !calc.viableSizes.length ? 'Over 98"' : (calc.minViableIn === calc.maxViableIn ? `${calc.minViableIn}"` : `${calc.minViableIn}" \u2013 ${calc.maxViableIn}"`);
+      const rowsD = calc.viableSizes.map(s => `
+        <div class="kit-row">
+          <span class="kit-brand">${s.sizeIn}"</span> ${s.model ? `Sony ${s.model}` : ''} \u00b7 ${s.model ? Math.round(s.widthCm*10) + ' \u00d7 ' + Math.round(s.heightCm*10) + 'mm' + (s.kg ? ' \u00b7 ' + s.kg + 'kg' : '') : '\u2248 ' + s.widthCm.toFixed(0) + 'cm \u00d7 ' + s.heightCm.toFixed(0) + 'cm'}
+          ${s.underRule ? '<div class="kit-notes">Next size down \u2014 smaller than the rule asks for</div>' : ''}
+        </div>`).join('');
+      resultHtml = `
+      <div class="result-box">
+        <div class="result-label">Size from distance only</div>
+        <div class="result-value">${rl}</div>
+        <div class="result-detail">Farthest viewer \u00f7 ${calc.divisor} = display about ${Math.round(calc.neededHeightMm)}mm tall (\u2248 ${calc.minDiagIn.toFixed(1)}")</div>
+        <div class="warn" style="margin-top:6px">Wall space not checked \u2014 confirm the panel fits before quoting.${calc.viableSizes.length ? '' : ' Needs more than a 98" \u2014 move viewers closer or use two displays.'}</div>
+      </div>
+      ${rowsD ? `<div style="margin-top:10px"><div class="result-label">Options</div>${rowsD}</div>` : ''}`;
+    } else if (calc.fits && calc.viableSizes.length) {
+      const rangeLabel = calc.minViableIn === calc.maxViableIn
+        ? `${calc.minViableIn}"`
+        : `${calc.minViableIn}" – ${calc.maxViableIn}"`;
+      const rows = calc.viableSizes.map(s => `
+        <div class="kit-row">
+          <span class="kit-brand">${s.sizeIn}"</span> ${s.model ? `Sony ${s.model}` : ''} · ${s.model ? '' : '≈ '}${s.model ? Math.round(s.widthCm*10) + ' × ' + Math.round(s.heightCm*10) + 'mm' : s.widthCm.toFixed(0) + 'cm × ' + s.heightCm.toFixed(0) + 'cm'}${s.model ? ` · ${s.kg}kg` : ''}
+          ${s.model ? `<div class="kit-notes">${Math.round(s.spareHeightMm)}mm spare height</div>` : ''}
+          ${calc.numDisplays > 1 ? `<div class="kit-notes">Total width ${(s.totalWidthMm/1000).toFixed(2)}m · displays butted together, ≈${(s.leftoverWidthMm/2).toFixed(0)}mm spare each side</div>` : ''}
+        </div>`).join('');
+      resultHtml = `
+      <div class="result-box">
+        <div class="result-label">Budget range${perDisplayLabel}</div>
+        <div class="result-value">${rangeLabel}</div>
+        <div class="result-detail">Any size in this range fits the room and reads fine from the farthest viewer — pick based on budget</div>
+      </div>
+      <div style="margin-top:10px">
+        <div class="result-label">Options</div>
+        ${rows}
+      </div>
+      <div class="result-detail" style="margin-top:8px">
+        ${room.noKit === '1' ? 'Height left above the display bottom edge: ' : 'Height left after the camera: '}${calc.usableHeightMm.toFixed(0)}mm${calc.clearanceNote ? ` (after ${calc.clearanceNote})` : ''} ·
+        Min legible: ${calc.minDiagIn.toFixed(1)}" · Max that fits${calc.numDisplays > 1 ? ' (per display)' : ''}: ${calc.maxDiagIn.toFixed(1)}"
+      </div>`;
+    } else if (calc.fits && calc.recommendedIn) {
+      // physically fits but no stock size sits within tolerance of the true minimum —
+      // still show the best available option rather than nothing
+      resultHtml = `
+      <div class="result-box">
+        <div class="result-label">Display sizing${perDisplayLabel}</div>
+        <div class="result-value">${Math.round(calc.recommendedIn)}"</div>
+        <div class="result-detail">≈ ${calc.recWidthIn ? (calc.recWidthIn*2.54).toFixed(0) : '–'}cm × ${calc.recHeightIn ? (calc.recHeightIn*2.54).toFixed(0) : '–'}cm — largest standard size that fits, though below the strict legibility minimum</div>
+        <div class="result-detail">Min legible: ${calc.minDiagIn.toFixed(1)}" · Max that fits${calc.numDisplays > 1 ? ' (per display)' : ''}: ${calc.maxDiagIn.toFixed(1)}"</div>
+      </div>`;
+    } else {
+      resultHtml = `
+      <div class="result-box">
+        <div class="result-label">Display sizing${perDisplayLabel}</div>
+        <div class="warn">Doesn't fit — needs at least ${calc.minDiagIn.toFixed(1)}" for legibility at that distance, but only ${calc.maxDiagIn.toFixed(1)}" fits${calc.numDisplays > 1 ? ' per display in the space available' : ` (${calc.usableHeightMm.toFixed(0)}mm of height left after the camera)`}. ${calc.largestFit ? `<br><br><b>Biggest that fits this space: ${calc.largestFit.sizeIn}"${calc.largestFit.model ? ' (Sony ' + calc.largestFit.model + ', ' + Math.round(calc.largestFit.widthCm*10) + ' × ' + Math.round(calc.largestFit.heightCm*10) + 'mm)' : ''}${calc.numDisplays > 1 ? ' each × ' + calc.numDisplays : ''}.</b> At that size the farthest viewer should be no more than ${calc.largestFit.maxViewerM.toFixed(1)}m back.<br><br>` : ' '}Otherwise move viewers closer, reduce the display count, or find a bigger wall.</div>
+      </div>`;
+    }
+  }
+  const exChk = existingCheck(room, calc);
+  if (exChk) resultHtml += '<div style="margin:10px 0; font-weight:700; color:' + (exChk.level === 'ok' ? '#43a047' : exChk.level === 'none' ? 'inherit' : '#e53935') + '">' + esc(exChk.text) + '</div>';
+
+  const unitWarn = roomUnitWarning(room);
+  if (unitWarn) {
+    resultHtml = `<div class="result-box"><div class="result-label">Check the units</div><div class="warn">${esc(unitWarn)}</div></div>`;
+  }
+  if (calc && calc.kitMissingHeight && calc.kitMissingHeight.length) {
+    resultHtml += `<p class="warn" style="margin-top:8px;font-size:0.78rem">No height on file for ${calc.kitMissingHeight.map(esc).join(', ')} \u2014 add it in the equipment database so it's counted.</p>`;
+  }
+
+  let kitHtml = '';
+  const brandSet = !!(room.brand || (proj && proj.brandPref !== 'none' && proj.brandPref));
+  if (room.headcount && room.noKit !== '1') {
+    const title = brandSet ? 'Recommended kit' : 'Suggested kit — comparison';
+    kitHtml = `<div style="margin-top:16px">
+      <div class="result-label">${title}</div>
+      ${brandSet && matches[0] ? `<div class="kit-notes" style="margin-bottom:4px">Smallest ${esc(matches[0].brand)} model that covers ${esc(room.headcount)} people${room.viewerDist ? ' and a ' + esc(room.viewerDist) + esc(room.viewerUnit) + ' back row' : ''}.</div>` : ''}
+      ${matches.length === 0 ? '<p class="empty">No matching kit in the database for this headcount/platform.</p>' : matches.map(m => { const sp = kitSpec(m, room); return `
+        <div class="kit-row"><span class="kit-brand">${esc(m.brand)}</span> ${esc(m.model)}
+          ${sp.text ? `<div class="kit-notes">${esc(sp.text)}</div>` : ''}
+          ${sp.warn ? `<div class="kit-notes" style="color:var(--danger)">${esc(sp.warn)}</div>` : ''}
+          ${m.notes ? `<div class="kit-notes">${esc(m.notes)}</div>` : ''}
+        </div>`; }).join('')}
+    </div>`;
+  }
+
+  let projectorHtml = '';
+  if (room.displayType === 'projector') {
+    const proj2 = calcProjector(room, calc);
+    if (proj2) {
+      projectorHtml = `<div class="result-box" style="margin-top:12px">
+        <div class="result-label">Projector throw</div>
+        <div class="result-value" style="font-size:1.3rem">${proj2.throwRatio.toFixed(2)}:1</div>
+        <div class="result-detail">${proj2.category} lens needed for this image width at that throw distance</div>
+      </div>`;
+    } else if (calc && calc.fits) {
+      projectorHtml = `<p class="empty" style="margin-top:8px">Enter a throw distance to get a lens suggestion.</p>`;
+    }
+  }
+
+  return `
+  <div class="screen">
+    <button class="back" id="btn-back">‹ ${esc(proj ? proj.name : '')}</button>
+    <h2>${room.name ? esc(room.name) : 'New room'}</h2>
+
+    <label><span class="label-text">Room name / number</span>
+      <input id="f-name" value="${esc(room.name)}" placeholder="e.g. Meeting Room 2" />
+    </label>
+
+    ${(() => { const ss = ensureSites(proj); return ss.length > 1 ? `<label><span class="label-text">Site</span>
+      <select id="f-siteId">
+        ${ss.map((x, i) => `<option value="${x.id}" ${(room.siteId === x.id || (!room.siteId && i === 0)) ? 'selected' : ''}>${esc(siteLabel(x, i))}</option>`).join('')}
+      </select>
+    </label>` : ''; })()}
+
+    <div class="row2">
+      <label><span class="label-text">Available wall width (leave blank if not measured)</span><input type="text" inputmode="decimal" id="f-wallWidth" value="${esc(room.wallWidth)}" /></label>
+      <label><span class="label-text">Available wall height (above the dado / trunking)</span><input type="text" inputmode="decimal" id="f-wallHeight" value="${esc(room.wallHeight)}" /></label>
+    </div>
+    <label><span class="label-text">Ceiling height \u2014 floor to ceiling (optional). Fill in to put the camera centre at 1200mm from the floor with a 10mm gap to the display; the wall height above is then not used</span>
+      <input type="text" inputmode="decimal" id="f-ceiling" value="${esc(room.ceilingHeight || '')}" />
+    </label>
+    <div class="row2">
+      <label><span class="label-text">Room width (for the room plan)</span><input type="text" inputmode="decimal" id="f-roomWidth" value="${esc(room.roomWidth || '')}" /></label>
+      <label><span class="label-text">Room length, display wall to back wall</span><input type="text" inputmode="decimal" id="f-roomLength" value="${esc(room.roomLength || '')}" /></label>
+    </div>
+    <div class="row2">
+      <label><span class="label-text">Ceiling speakers &amp; mics (CS10 / CM20)</span>
+        <select id="f-ceilingAudio">
+          <option value="" ${!room.ceilingAudio?'selected':''}>Auto (on for the S90)</option>
+          <option value="1" ${room.ceilingAudio==='1'?'selected':''}>Yes</option>
+          <option value="0" ${room.ceilingAudio==='0'?'selected':''}>No</option>
+        </select>
+      </label>
+      <label><span class="label-text">Presenter camera</span>
+        <select id="f-presenterCam">
+          <option value="" ${!room.presenterCam?'selected':''}>No</option>
+          <option value="1" ${room.presenterCam==='1'?'selected':''}>Yes</option>
+        </select>
+      </label>
+    </div>
+    ${(!room.wallWidth && !room.wallHeight && !room.ceilingHeight) ? `<label><span class="label-text">No wall measured \u2014 display height = farthest viewer \u00f7 (leave blank for 5.3)</span>
+      <input type="text" inputmode="decimal" id="f-divisor" value="${esc(room.divisor || '')}" placeholder="5.3" />
+    </label>` : ''}
+
+    <label><span class="label-text">Wall dimension unit</span>
+      <select id="f-wallUnit">
+        ${['mm','m','ft','in'].map(u => `<option value="${u}" ${room.wallUnit===u?'selected':''}>${u}</option>`).join('')}
+      </select>
+    </label>
+
+    <label><span class="label-text">Extra clearance — mm (only if more than the camera needs; camera height is taken off automatically)</span>
+      <input type="text" inputmode="numeric" id="f-clearance" value="${esc(room.clearanceMm)}" placeholder="0" />
+    </label>
+
+    <label><span class="label-text">Existing display size (optional, checked against what the room needs)</span>
+      <select id="f-existing">
+        <option value="" ${!room.existingSize?'selected':''}>None / not checking</option>
+        ${[32,40,42,43,46,48,49,50,55,60,65,70,75,80,85,86,98].map(sz => `<option value="${sz}" ${String(room.existingSize)===String(sz)?'selected':''}>${sz}"</option>`).join('')}
+      </select>
+    </label>
+    <label><span class="label-text">Number of displays on this wall</span>
+      <input type="text" inputmode="numeric" id="f-numDisplays" value="${esc(room.numDisplays)}" placeholder="1" />
+    </label>
+
+    <label><span class="label-text">Aspect ratio</span>
+      <select id="f-aspect">
+        ${Object.keys(ASPECTS).map(a => `<option value="${a}" ${room.aspect===a?'selected':''}>${a}</option>`).join('')}
+      </select>
+    </label>
+
+    <label><span class="label-text">Content type</span>
+      <select id="f-contentType">
+        <option value="general" ${room.contentType==='general'?'selected':''}>General / video (AVIXA BDM)</option>
+        <option value="detailed" ${room.contentType==='detailed'?'selected':''}>Detailed data / spreadsheets (AVIXA ADM)</option>
+      </select>
+    </label>
+
+    <label><span class="label-text">Display type</span>
+      <select id="f-displayType">
+        <option value="panel" ${room.displayType==='panel'?'selected':''}>Flat panel</option>
+        <option value="projector" ${room.displayType==='projector'?'selected':''}>Projector</option>
+      </select>
+    </label>
+
+    ${room.displayType === 'projector' ? `
+    <div class="row2">
+      <label><span class="label-text">Throw distance available</span><input type="text" inputmode="decimal" id="f-throwDist" value="${esc(room.projectorThrowDist)}" /></label>
+      <label><span class="label-text">Unit</span>
+        <select id="f-throwUnit">
+          ${['mm','m','ft','in'].map(u => `<option value="${u}" ${room.projectorThrowUnit===u?'selected':''}>${u}</option>`).join('')}
+        </select>
+      </label>
+    </div>` : ''}
+
+    <div class="row2">
+      <label><span class="label-text">Farthest viewer distance</span><input type="text" inputmode="decimal" id="f-viewerDist" value="${esc(room.viewerDist)}" /></label>
+      <label><span class="label-text">Unit</span>
+        <select id="f-viewerUnit">
+          ${['mm','m','ft','in'].map(u => `<option value="${u}" ${room.viewerUnit===u?'selected':''}>${u}</option>`).join('')}
+        </select>
+      </label>
+    </div>
+
+    <label><span class="label-text">What is this for?</span>
+      <select id="f-noKit">
+        <option value="" ${room.noKit==='1'?'':'selected'}>Meeting room \u2014 suggest kit and allow for the camera</option>
+        <option value="1" ${room.noKit==='1'?'selected':''}>Display only \u2014 no camera or kit</option>
+      </select>
+    </label>
+
+    ${room.noKit === '1' ? '' : `<label><span class="label-text">Kit brand</span>
+      <select id="f-brand">
+        <option value="" ${room.brand?'':'selected'}>${proj && proj.brandPref && proj.brandPref !== 'none' ? 'Project default \u2014 ' + esc(proj.brandPref) : 'No preference \u2014 show comparison'}</option>
+        ${[...new Set(state.equipment.map(e => e.brand))].filter(Boolean).map(b => `<option value="${esc(b)}" ${room.brand===b?'selected':''}>${esc(b)}</option>`).join('')}
+      </select>
+    </label>
+    <div class="row2">
+      <label><span class="label-text">Max headcount</span><input type="text" inputmode="numeric" id="f-headcount" value="${esc(room.headcount)}" placeholder="e.g. 8" /></label>
+      <label><span class="label-text">Platform</span>
+        <select id="f-platform">
+          ${PLATFORMS.map(p => `<option value="${p.id}" ${room.platform===p.id?'selected':''}>${p.label}</option>`).join('')}
+        </select>
+      </label>
+    </div>`}
+
+    ${resultHtml}
+    ${elevationSection(room, calc)}
+    ${planSection(room, calc)}
+    ${projectorHtml}
+    ${kitHtml}
+    ${state.error ? `<div class="error">${esc(state.error)}</div>` : ''}
+  </div>
+  <div class="footer-bar no-print">
+    <button class="btn btn-ghost" id="btn-cancel">Cancel</button>
+    <button class="btn btn-primary" id="btn-save-room">Save room</button>
+  </div>`;
+}
+
+function attachRoomEvents() {
+  document.getElementById('btn-back').onclick = () => { state.view = 'project'; render(); };
+  document.getElementById('btn-cancel').onclick = () => { state.view = 'project'; render(); };
+  document.getElementById('btn-save-room').onclick = saveRoom;
+  document.querySelectorAll('[data-cam]').forEach(el => el.onclick = () => { state.currentRoom.cameraChoice = el.getAttribute('data-cam'); render(); });
+  document.querySelectorAll('[data-elev-size]').forEach(el => el.onclick = () => { state.elevSize = parseInt(el.getAttribute('data-elev-size'), 10); render(); });
+  const bindings = [
+    ['f-name','name'], ['f-wallWidth','wallWidth'], ['f-wallHeight','wallHeight'], ['f-wallUnit','wallUnit'],
+    ['f-clearance','clearanceMm'], ['f-numDisplays','numDisplays'], ['f-existing','existingSize'],
+    ['f-aspect','aspect'], ['f-contentType','contentType'], ['f-viewerDist','viewerDist'], ['f-viewerUnit','viewerUnit'],
+    ['f-headcount','headcount'], ['f-platform','platform'], ['f-noKit','noKit'], ['f-brand','brand'], ['f-ceiling','ceilingHeight'], ['f-roomWidth','roomWidth'], ['f-roomLength','roomLength'], ['f-ceilingAudio','ceilingAudio'], ['f-presenterCam','presenterCam'], ['f-divisor','divisor'], ['f-siteId','siteId'],
+    ['f-displayType','displayType'], ['f-throwDist','projectorThrowDist'], ['f-throwUnit','projectorThrowUnit'],
+  ];
+  bindings.forEach(([elId, field]) => {
+    const el = document.getElementById(elId);
+    if (!el) return;
+    const evt = (el.tagName === 'SELECT') ? 'change' : 'input';
+    el.addEventListener(evt, e => updateCurrentRoom(field, e.target.value));
+  });
+}
+
+function renderSettings() {
+  const rows = equipDraft.map(r => `
+    <div class="card" style="cursor:default">
+      <div class="row2">
+        <input placeholder="Brand" value="${esc(r.brand)}" data-eq="${r.id}" data-field="brand" />
+        <input placeholder="Model" value="${esc(r.model)}" data-eq="${r.id}" data-field="model" />
+      </div>
+      <div class="row2" style="margin-top:8px">
+        <input type="text" inputmode="numeric" placeholder="Min headcount" value="${esc(r.minHead)}" data-eq="${r.id}" data-field="minHead" />
+        <input type="text" inputmode="numeric" placeholder="Max headcount" value="${esc(r.maxHead)}" data-eq="${r.id}" data-field="maxHead" />
+      </div>
+      <div class="row2" style="margin-top:8px">
+        <input type="text" inputmode="decimal" placeholder="Mic pickup (m)" value="${esc(r.micRangeM)}" data-eq="${r.id}" data-field="micRangeM" />
+        <input type="text" inputmode="numeric" placeholder="Height on wall (mm)" value="${esc(r.heightMm)}" data-eq="${r.id}" data-field="heightMm" />
+      </div>
+      <div class="flex" style="flex-wrap:wrap; margin-top:8px">
+        ${PLATFORMS.map(p => `
+          <label style="display:flex; align-items:center; gap:4px; width:auto; font-size:0.78rem; margin-bottom:4px">
+            <input type="checkbox" data-eqplat="${r.id}" data-plat="${p.id}" ${r.platforms.includes(p.id)?'checked':''} />
+            ${p.label}
+          </label>`).join('')}
+      </div>
+      <input placeholder="Notes" value="${esc(r.notes)}" data-eq="${r.id}" data-field="notes" style="margin-top:6px" />
+      <button class="link-danger" style="margin-top:8px" data-eqdel="${r.id}">Remove</button>
+    </div>`).join('');
+
+  return `
+  <div class="screen">
+    <button class="back" id="btn-back">‹ Back</button>
+    <h1>Equipment database</h1>
+    ${rows}
+    <button class="btn btn-ghost" style="width:100%; margin-top:10px" id="btn-add-equip">+ Add kit option</button>
+  </div>
+  <div class="footer-bar no-print">
+    <button class="btn btn-primary" style="width:100%" id="btn-save-equip">Save database</button>
+  </div>`;
+}
+
+function attachSettingsEvents() {
+  document.getElementById('btn-back').onclick = goList;
+  document.getElementById('btn-add-equip').onclick = addEquipRow;
+  document.getElementById('btn-save-equip').onclick = saveEquipDraft;
+  document.querySelectorAll('[data-eq]').forEach(el => {
+    const evt = el.tagName === 'SELECT' ? 'change' : 'input';
+    el.addEventListener(evt, e => updateEquipRow(el.getAttribute('data-eq'), el.getAttribute('data-field'), e.target.value));
+  });
+  document.querySelectorAll('[data-eqplat]').forEach(el => {
+    el.addEventListener('change', () => toggleEquipPlatform(el.getAttribute('data-eqplat'), el.getAttribute('data-plat')));
+  });
+  document.querySelectorAll('[data-eqdel]').forEach(el => {
+    el.onclick = () => removeEquipRow(el.getAttribute('data-eqdel'));
+  });
+}
+
+function renderPrint() {
+  const proj = state.projects.find(p => p.id === state.currentProjectId);
+  const rooms = state.rooms.filter(r => r.projectId === proj.id);
+  const siteList = ensureSites(proj);
+  const siteHeadFor = {};
+  roomsBySite(proj, rooms).forEach(g => { if (g.site && g.rooms.length) siteHeadFor[g.rooms[0].id] = g.site; });
+  const orderedRooms = roomsBySite(proj, rooms).flatMap(g => g.rooms);
+  const blocks = orderedRooms.map(room => {
+    const calc = calcDisplay(room);
+    const matches = getEquipmentMatches(room, state.equipment, proj.brandPref);
+    const platformLabel = PLATFORMS.find(p => p.id === room.platform)?.label || '';
+    let recLine = '';
+    let sizeOptionsHtml = '';
+    if (calc && calc.distanceOnly) {
+      const rl = !calc.viableSizes.length ? 'Over 98"' : (calc.minViableIn === calc.maxViableIn ? `${calc.minViableIn}"` : `${calc.minViableIn}"\u2013${calc.maxViableIn}"`);
+      recLine = `Size from farthest viewer only: ${rl} \u2014 display about ${Math.round(calc.neededHeightMm)}mm tall (farthest viewer \u00f7 ${calc.divisor}). Wall space not measured, so check the panel fits before quoting.`;
+      sizeOptionsHtml = calc.viableSizes.length ? `
+        <div style="font-size:0.75rem; text-transform:uppercase; color:#666; margin-bottom:4px">Size options</div>
+        <ul>${calc.viableSizes.map(s => `<li>${s.sizeIn}" \u2014 ${s.model ? 'Sony ' + s.model + ', ' + Math.round(s.widthCm*10) + ' \u00d7 ' + Math.round(s.heightCm*10) + 'mm, ' + s.kg + 'kg' : '\u2248' + s.widthCm.toFixed(0) + 'cm \u00d7 ' + s.heightCm.toFixed(0) + 'cm'}${s.underRule ? ' (next size down, smaller than the rule asks for)' : ''}</li>`).join('')}</ul>` : '';
+    } else if (calc && calc.fits && calc.viableSizes.length) {
+      const rangeLabel = calc.minViableIn === calc.maxViableIn ? `${calc.minViableIn}"` : `${calc.minViableIn}"–${calc.maxViableIn}"`;
+      recLine = `Budget range: ${rangeLabel}${calc.numDisplays > 1 ? ` each × ${calc.numDisplays}` : ''} — any size in this range fits the room and reads fine from the farthest viewer`;
+      sizeOptionsHtml = `
+        <div style="font-size:0.75rem; text-transform:uppercase; color:#666; margin-bottom:4px">Size options</div>
+        <ul>${calc.viableSizes.map(s => `<li>${s.sizeIn}" — ${s.model ? 'Sony ' + s.model + ', ' + Math.round(s.widthCm*10) + ' × ' + Math.round(s.heightCm*10) + 'mm, ' + s.kg + 'kg' : '≈' + s.widthCm.toFixed(0) + 'cm × ' + s.heightCm.toFixed(0) + 'cm'}${calc.numDisplays > 1 ? ` each, total width ${(s.totalWidthMm/1000).toFixed(2)}m, displays butted together, ≈${(s.leftoverWidthMm/2).toFixed(0)}mm spare each side` : ''}</li>`).join('')}</ul>`;
+    } else if (calc && calc.fits && calc.recommendedIn) {
+      recLine = `Recommended display: ${Math.round(calc.recommendedIn)}"${calc.numDisplays > 1 ? ` each × ${calc.numDisplays}` : ''} — largest standard size that fits (below strict legibility minimum)`;
+    } else if (calc) {
+      recLine = `Warning: minimum ${calc.minDiagIn.toFixed(1)}" needed${calc.numDisplays > 1 ? ' per display' : ''}, only ${calc.maxDiagIn.toFixed(1)}" fits` + (calc.largestFit ? `. Biggest that fits: ${calc.largestFit.sizeIn}"${calc.largestFit.model ? ' (Sony ' + calc.largestFit.model + ')' : ''}${calc.numDisplays > 1 ? ' each × ' + calc.numDisplays : ''}, farthest viewer no more than ${calc.largestFit.maxViewerM.toFixed(1)}m back` : '');
+    }
+    const unitWarnP = roomUnitWarning(room);
+    if (unitWarnP) recLine = 'Check units: ' + unitWarnP;
+    const projCalc = calcProjector(room, calc);
+    const sh = siteHeadFor[room.id];
+    const siteHead = (sh && siteList.length > 1) ? `<div class="site-head"><h3 style="margin:18px 0 2px">${esc(siteLabel(sh, siteList.indexOf(sh)))}</h3>${sh.address ? `<p style="color:#666;font-size:0.85rem;margin:0 0 6px">${esc(sh.address)}</p>` : ''}</div>` : '';
+    return siteHead + `
+    <div class="room-block">
+      <h2>${esc(room.name)}</h2>
+      <table>
+        <tr><td>Available wall space</td><td>${(room.wallWidth || room.wallHeight) ? (room.wallHeight ? esc(room.wallWidth) + room.wallUnit + ' × ' + esc(room.wallHeight) + room.wallUnit : esc(room.wallWidth) + room.wallUnit + ' wide') : 'Not measured'}</td></tr>
+        ${room.ceilingHeight ? `<tr><td>Ceiling height</td><td>${esc(room.ceilingHeight)}${room.wallUnit} floor to ceiling</td></tr>` : ''}
+        ${calc && calc.clearanceNote ? `<tr><td>${room.noKit === '1' ? 'Mounting height' : 'Camera clearance'}</td><td>${esc(calc.clearanceNote)}</td></tr>` : ''}
+        <tr><td>Number of displays</td><td>${esc(room.numDisplays) || '1'}</td></tr>
+        <tr><td>Aspect ratio</td><td>${room.aspect}</td></tr>
+        <tr><td>Content type</td><td>${room.contentType==='detailed'?'Detailed data (ADM)':'General video (BDM)'}</td></tr>
+        <tr><td>Farthest viewer</td><td>${esc(room.viewerDist)}${room.viewerUnit}</td></tr>
+        <tr><td>Max headcount</td><td>${esc(room.headcount) || '–'}</td></tr>
+        <tr><td>Platform</td><td>${platformLabel}</td></tr>
+        <tr><td>Display type</td><td>${room.displayType === 'projector' ? 'Projector' : 'Flat panel'}</td></tr>
+      </table>
+      ${(() => { const ex = existingCheck(room, calc); return ex ? '<div class="' + (ex.level === 'small' || ex.level === 'big' ? 'redline' : 'okline') + '" style="font-weight:700; margin:6px 0; color:' + (ex.level === 'small' || ex.level === 'big' ? '#c00000' : '#2e7d32') + '">' + esc(ex.text) + '</div>' : ''; })()}
+      ${recLine ? `<p class="rec-line">${recLine}</p>` : ''}
+      ${sizeOptionsHtml}
+      ${(() => { const es = elevationSizes(calc, room); const em = elevationModel(room, calc, es[es.length - 1]); return em ? '<div class="elev" data-elev="' + esc(JSON.stringify(em)) + '"><div style="font-size:0.75rem; text-transform:uppercase; color:#666; margin:8px 0 4px">Elevation \u2014 ' + em.sizeIn + '"</div>' + elevationSvg(em) + '<div style="font-size:0.78rem; color:#666; margin-top:4px">' + esc(em.caption) + '</div></div>' : ''; })()}
+      ${(() => { const es = elevationSizes(calc, room); const pm = planModel(room, calc, es[es.length - 1]); return '<div class="elev" data-title="ROOM PLAN" data-elev="' + esc(JSON.stringify(pm)) + '"><div style="font-size:0.75rem; text-transform:uppercase; color:#666; margin:8px 0 4px">Room plan</div>' + elevationSvg(pm) + (pm.warn ? '<div style="font-size:0.85rem; color:#c00000; font-weight:700; margin-top:4px">' + esc(pm.warn) + '</div>' : '') + '<div style="font-size:0.78rem; color:#666; margin-top:4px">' + esc(pm.caption) + '</div></div>'; })()}
+      ${projCalc ? `<p class="rec-line">Throw ratio needed: ${projCalc.throwRatio.toFixed(2)}:1 (${projCalc.category})</p>` : ''}
+      ${matches.length > 0 ? `
+        <div style="font-size:0.75rem; text-transform:uppercase; color:#666; margin-bottom:4px">Suggested kit</div>
+        <ul>${matches.map(m => { const sp = kitSpec(m, room); return `<li>${esc(m.brand)} ${esc(m.model)}${sp.text ? ' — ' + esc(sp.text) : ''}${m.notes ? ' — ' + esc(m.notes) : ''}${sp.warn ? '<span class="micwarn" style="display:block; color:#c00000; font-weight:700">' + esc(sp.warn) + '</span>' : ''}</li>`; }).join('')}</ul>
+      ` : ''}
+    </div>`;
+  }).join('');
+
+  return `
+  <div class="screen">
+    <div class="no-print flex" style="margin-bottom:20px">
+      <button class="btn btn-ghost" id="btn-back">‹ Back</button>
+      <button class="btn btn-primary" id="btn-pdf">Save PDF</button>
+      ${NATIVE ? '' : '<button class="btn btn-ghost" id="btn-print">Print</button>'}
+    </div>
+    <p id="pdf-note" class="no-print" style="color:#666; font-size:0.85rem; margin:-10px 0 14px"></p>
+    <h1>${esc(proj.name)}</h1>
+    <p style="color:#666; font-size:0.85rem; margin-bottom:4px">AV room sizing &amp; equipment summary — ${new Date().toLocaleDateString('en-GB')}</p>
+    ${siteList.length === 1 && (siteList[0].name || siteList[0].address) ? `<p style="color:#666; font-size:0.85rem; margin-bottom:2px">${esc([siteList[0].name, siteList[0].address].filter(Boolean).join(' \u2014 '))}</p>` : ''}
+    ${(proj.contactName || proj.contactPhone) ? `<p style="color:#666; font-size:0.85rem; margin-bottom:20px">${esc(proj.contactName)}${proj.contactName && proj.contactPhone ? ' · ' : ''}${esc(proj.contactPhone)}</p>` : '<div style="margin-bottom:16px"></div>'}
+    ${blocks}
+  </div>`;
+}
+
+function attachPrintEvents() {
+  document.getElementById('btn-back').onclick = () => { document.body.classList.remove('print-body'); state.view = 'project'; render(); };
+  const printBtn = document.getElementById('btn-print'); if (printBtn) printBtn.onclick = () => window.print();
+  const pdfBtn = document.getElementById('btn-pdf');
+  if (pdfBtn) pdfBtn.onclick = async () => {
+    const note = document.getElementById('pdf-note');
+    try {
+      if (!window.jspdf) throw new Error('PDF library did not load - check signal and try again');
+      const proj = state.projects.find(p => p.id === state.currentProjectId);
+      const bytes = buildPdf(proj);
+      const name = (proj.name || 'project').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-') + '-AV-sizing.pdf';
+      const ok = await saveFile(name, bytes);
+      if (note) note.textContent = ok ? (NATIVE ? 'PDF ready \u2014 pick where to save or send it.' : 'PDF ready \u2014 saved.') : 'Saving a file is not available here, so use Print instead.';
+    } catch (e) {
+      if (note) note.textContent = 'Could not make the PDF: ' + (e.message || e);
+    }
+  };
+}
+
+// Builds the PDF from the same content as the print view, as plain text so it works on a phone
+function buildPdf(proj) {
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  const W = 210, H = 297, M = 15, BOT = H - 15;
+  let y = M;
+  const clean = t => String(t == null ? '' : t)
+    .replace(/\u2248/g, '~').replace(/\u2264/g, '<=').replace(/\u2265/g, '>=').replace(/\u00a0/g, ' ')
+    .replace(/[^\x20-\x7e\u00a0-\u00ff\u2013\u2014\u2018\u2019\u201c\u201d\u2022\u2026]/g, '?')
+    .replace(/\s+/g, ' ').trim();
+  function need(h) { if (y + h > BOT) { doc.addPage(); y = M; } }
+  function text(t, o) {
+    o = o || {};
+    const size = o.size || 10, lh = size * 0.42;
+    doc.setFont('helvetica', o.bold ? 'bold' : 'normal'); doc.setFontSize(size);
+    const c = o.color || [30, 30, 30]; doc.setTextColor(c[0], c[1], c[2]);
+    const x = M + (o.indent || 0);
+    const lines = doc.splitTextToSize(clean(t), W - M - x);
+    lines.forEach(l => { need(lh + 0.6); y += lh; doc.text(l, x, y); y += 0.6; });
+    y += o.after == null ? 1 : o.after;
+  }
+  function drawElevation(m) {
+    const b = m.bounds, bw = b.x1 - b.x0, bh = b.y1 - b.y0;
+    const sc = Math.min((W - 2 * M - 20) / bw, 85 / bh);
+    const w = bw * sc, h = bh * sc;
+    need(h + 14);
+    const ox = M + ((W - 2 * M) - w) / 2 - b.x0 * sc, oy = y + 2 - b.y0 * sc;
+    const X = v => ox + v * sc, Y = v => oy + v * sc;
+    doc.setDrawColor(30, 30, 30); doc.setTextColor(30, 30, 30);
+    const lw = k => ({ wall: 0.5, display: 0.45, camera: 0.4, speaker: 0.35, screen: 0.18, zone: 0.2, centre: 0.2, dim: 0.2, ext: 0.12, spk: 0.35, mic: 0.35, cov: 0.12, scov: 0.22, view: 0.2 }[k] || 0.25);
+    const dashed = k => k === 'zone' || k === 'centre' || k === 'cov' || k === 'view';
+    m.shapes.forEach(sh => {
+      if (sh.t === 'text') return;
+      doc.setLineWidth(lw(sh.k));
+      if (sh.k === 'scov') doc.setDrawColor(230, 140, 0); else doc.setDrawColor(30, 30, 30);
+      if (dashed(sh.k)) doc.setLineDashPattern([1.4, 1], 0); else doc.setLineDashPattern([], 0);
+      if (sh.t === 'rect') doc.rect(X(sh.x), Y(sh.y), sh.w * sc, sh.h * sc);
+      else if (sh.t === 'rrect') { doc.setFillColor(255, 255, 255); doc.roundedRect(X(sh.x), Y(sh.y), sh.w * sc, sh.h * sc, sh.r * sc, sh.r * sc, sh.fill ? 'FD' : 'S'); }
+      else if (sh.t === 'line') doc.line(X(sh.x1), Y(sh.y1), X(sh.x2), Y(sh.y2));
+      else if (sh.t === 'circle') {
+        if ((sh.k === 'cov' || sh.k === 'scov') && m.clip) { doc.saveGraphicsState(); doc.rect(X(m.clip.x), Y(m.clip.y), m.clip.w * sc, m.clip.h * sc); doc.clip(); doc.discardPath(); doc.circle(X(sh.x), Y(sh.y), sh.r * sc, 'S'); doc.restoreGraphicsState(); doc.setDrawColor(30, 30, 30); doc.setLineWidth(lw(sh.k)); doc.setLineDashPattern([1.4, 1], 0); }
+        else doc.circle(X(sh.x), Y(sh.y), sh.r * sc);
+      }
+    });
+    doc.setLineDashPattern([], 0);
+    m.shapes.forEach(sh => {
+      if (sh.t !== 'text') return;
+      const size = (sh.sz ? sh.sz : (sh.big ? 1.5 : 1) * m.fs) * sc * 2.835;
+      doc.setFont('helvetica', sh.b ? 'bold' : 'normal'); doc.setFontSize(Math.max(size, 5));
+      const str = clean(String(sh.s).replace(/\u00d7/g, 'x'));
+      const tw = doc.getTextWidth(str);
+      if (sh.rot) {
+        doc.text(str, X(sh.x) + m.fs * sc * 0.35, Y(sh.y) + tw / 2, { angle: 90 });
+      } else {
+        const x = sh.a === 'm' ? X(sh.x) - tw / 2 : sh.a === 'e' ? X(sh.x) - tw : X(sh.x);
+        doc.text(str, x, Y(sh.y));
+      }
+    });
+    y += h + 4;
+    if (m.warn) text(m.warn, { size: 9.5, bold: true, color: [192, 0, 0], after: 1 });
+    text(m.caption, { size: 8, color: [100, 100, 100], after: 2 });
+  }
+  const tmp = document.createElement('div');
+  tmp.innerHTML = renderPrint();
+  const screen = tmp.querySelector('.screen');
+  Array.from(screen.children).forEach(el => {
+    if (el.classList.contains('no-print')) return;
+    if (el.tagName === 'H1') { text(el.textContent, { size: 18, bold: true, after: 2 }); return; }
+    if (el.tagName === 'P') { text(el.textContent, { size: 9, color: [100, 100, 100], after: 0.5 }); return; }
+    if (el.classList.contains('site-head')) {
+      y += 6; need(70);
+      text(el.querySelector('h3').textContent, { size: 13, bold: true, color: [20, 90, 120], after: 0.5 });
+      const ap = el.querySelector('p'); if (ap) text(ap.textContent, { size: 9, color: [100, 100, 100], after: 1 });
+      return;
+    }
+    if (!el.classList.contains('room-block')) return;
+    y += 5; need(60);
+    doc.setDrawColor(200); doc.line(M, y, W - M, y); y += 2;
+    Array.from(el.children).forEach(c => {
+      if (c.classList && c.classList.contains('elev')) {
+        try { y += 2; need(100); text(c.getAttribute('data-title') || 'ELEVATION', { size: 8, color: [110, 110, 110], after: 1 }); drawElevation(JSON.parse(c.getAttribute('data-elev'))); } catch (e) { console.warn('elevation not drawn', e); }
+      }
+      else if (c.classList && c.classList.contains('redline')) { text(c.textContent, { size: 10.5, bold: true, color: [192, 0, 0], after: 2 }); }
+      else if (c.classList && c.classList.contains('okline')) { text(c.textContent, { size: 10, bold: true, color: [40, 120, 50], after: 2 }); }
+      else if (c.tagName === 'H2') { text(c.textContent, { size: 14, bold: true, after: 2 }); }
+      else if (c.tagName === 'TABLE') {
+        c.querySelectorAll('tr').forEach(tr => {
+          const td = tr.querySelectorAll('td');
+          const label = clean(td[0].textContent), val = clean(td[1] ? td[1].textContent : '');
+          doc.setFontSize(10); doc.setFont('helvetica', 'normal');
+          const lines = doc.splitTextToSize(val, W - M - (M + 55));
+          need(lines.length * 4.4 + 1);
+          doc.setTextColor(100, 100, 100); doc.text(label, M, y + 4.2);
+          doc.setTextColor(30, 30, 30);
+          lines.forEach((l, i) => doc.text(l, M + 55, y + 4.2 + i * 4.4));
+          y += lines.length * 4.4 + 0.8;
+        });
+        y += 2;
+      }
+      else if (c.tagName === 'P') { text(c.textContent, { size: 10.5, bold: true, after: 2 }); }
+      else if (c.tagName === 'DIV') { y += 1; text(c.textContent.toUpperCase(), { size: 8, color: [110, 110, 110], after: 1 }); }
+      else if (c.tagName === 'UL') {
+        c.querySelectorAll('li').forEach(li => {
+          const w = li.querySelector('.micwarn'); const wt = w ? w.textContent : '';
+          text('\u2022 ' + (wt ? li.textContent.slice(0, li.textContent.length - wt.length) : li.textContent), { size: 10, indent: 2, after: wt ? 0.4 : 1.2 });
+          if (wt) text(wt, { size: 9.5, bold: true, indent: 5, color: [192, 0, 0], after: 1.2 });
+        });
+        y += 1;
+      }
+    });
+  });
+  return doc.output('arraybuffer');
+}
+
+loadAll();
+</script>
+</body>
+</html>

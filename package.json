@@ -1,0 +1,22 @@
+{
+  "name": "av-room-sizing",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AV Room Sizing - Android app",
+  "scripts": {
+    "vendor": "mkdir -p www/vendor && cp node_modules/jspdf/dist/jspdf.umd.min.js www/vendor/",
+    "sync": "npm run vendor && cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/share": "^9.0.2",
+    "jspdf": "^2.5.2"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^9.2.0"
+  }
+}
