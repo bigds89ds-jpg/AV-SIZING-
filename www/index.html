@@ -234,13 +234,14 @@ function micPlan(m, room) {
   const distM = toM(room.viewerDist, room.viewerUnit);
   let distExtra = 0;
   if (mic && distM && distM > mic) {
-    const step = parseFloat(m.micStepM) || MIC_STEP_M;
+    // Logitech kit: each extra pod adds the pod type's spacing of reach (Pod 2 3.0m, Gen 1 2.25m); others use micStepM
+    const step = m.micPods === '1' ? micPodType(room).spacingM : (parseFloat(m.micStepM) || MIC_STEP_M);
     distExtra = Math.ceil((distM - mic) / step - 1e-9);
   }
   const extra = Math.max(headExtra, distExtra);
   if (!extra) return null;
   const why = [];
-  if (distExtra) why.push('back row is ' + distM.toFixed(1) + 'm, past the ' + mic + 'm built-in mic pickup (' + distExtra + ' extra mic' + (distExtra > 1 ? 's' : '') + ')');
+  if (distExtra) why.push('back row is ' + distM.toFixed(1) + 'm, past the ' + mic + 'm built-in mic pickup, at ' + (m.micPods === '1' ? micPodType(room).spacingM + 'm per ' + micPodType(room).label : (parseFloat(m.micStepM) || MIC_STEP_M) + 'm per extra mic') + ' (' + distExtra + ' extra mic' + (distExtra > 1 ? 's' : '') + ')');
   if (headExtra) why.push(room.headcount + ' people is over the ' + m.maxHead + ' the unit covers on its own, at ' + m.headPerExtraMic + ' more people per extra mic (' + headExtra + ' extra mic' + (headExtra > 1 ? 's' : '') + ')');
   const how = extra >= 3 ? 'needs the mic hub' : 'daisy chain, no hub needed';
   // total counts the unit's own mic as one
