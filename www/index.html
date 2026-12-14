@@ -132,13 +132,13 @@ const PLATFORMS = [
 ];
 // Kit Universal AV actually sells. heightMm = tallest part that sits on the wall (from datasheets,
 // rounded up), micRangeM = quoted mic pickup distance, maxHead = largest room it suits.
-const EQUIPMENT_VERSION = 9;
+const EQUIPMENT_VERSION = 10;
 // Display only (no camera): the bottom of the display sits this far up from the floor (needs the ceiling/floor-to-ceiling height)
 const DISPLAY_ONLY_BOTTOM_MM = 1250;
 const DEFAULT_EQUIPMENT = [
   { id: 'k1', micStepM: 4, tier: 1, brand: 'Logitech', model: 'MeetUp 2', minHead: 2, maxHead: 6, micRangeM: 7, heightMm: 74, platforms: ['teams','zoom','meet','byod'], notes: '' },
   { id: 'k2', micStepM: 4, maxExtraMics: 3, tier: 2, brand: 'Logitech', model: 'Rally Bar Mini', minHead: 1, maxHead: 12, micRangeM: 7, heightMm: 92, platforms: ['teams','zoom','meet','byod'], notes: '' },
-  { id: 'k3', micStepM: 4, maxExtraMics: 5, tier: 4, brand: 'Logitech', model: 'Rally Plus', minHead: 1, maxHead: 16, micRangeM: 7, heightMm: 183, platforms: ['teams','zoom','meet','byod'], notes: 'Height is the Rally Camera' },
+  { id: 'k3', micStepM: 4, maxExtraMics: 3, headPerExtraMic: 10, tier: 4, brand: 'Logitech', model: 'Rally Plus', minHead: 1, maxHead: 16, micRangeM: 7, heightMm: 183, platforms: ['teams','zoom','meet','byod'], notes: 'Height is the Rally Camera' },
   { id: 'k4', micStepM: 4, maxExtraMics: 4, tier: 3, brand: 'Logitech', model: 'Rally Bar', minHead: 1, maxHead: 20, micRangeM: 7, heightMm: 164, platforms: ['teams','zoom','meet','byod'], notes: '' },
   { id: 'k5', maxExtraMics: 2, tier: 1, brand: 'Yealink', model: 'MeetingBar A40', minHead: 1, maxHead: 12, micRangeM: 6, heightMm: 62, platforms: ['teams','zoom','byod'], notes: '' },
   { id: 'k6', maxExtraMics: 3, tier: 2, brand: 'Yealink', model: 'MeetingBar A50', minHead: 1, maxHead: 16, micRangeM: 10, heightMm: 88, platforms: ['teams','zoom','byod'], notes: '' },
@@ -194,18 +194,35 @@ function kitClearanceInfo(room) {
 // (Dave); other brands use MIC_STEP_M, an ASSUMPTION, until a figure is given: each extra mic adds about
 // MIC_STEP_M of reach beyond the built-in pickup. 1-2 extra mics daisy-chain; 3 or more need the mic hub.
 const MIC_STEP_M = 3;
+// Largest room a kit suits once expansion mics are added: base headcount + (people per extra mic x max extra mics).
+// e.g. Rally Plus: 16 out of the box, +10 per expansion mic, up to 3 = 46.
+function maxHeadWithMics(e) {
+  const per = parseFloat(e.headPerExtraMic) || 0, n = parseInt(e.maxExtraMics) || 0;
+  return (parseInt(e.maxHead) || 0) + (per > 0 ? per * n : 0);
+}
+// extra mics needed for the headcount alone (0 when the base unit covers it)
+function micsForHeadcount(m, room) {
+  const hc = parseInt(room.headcount) || 0, base = parseInt(m.maxHead) || 0, per = parseFloat(m.headPerExtraMic) || 0;
+  return (per > 0 && hc > base) ? Math.ceil((hc - base) / per - 1e-9) : 0;
+}
 function micPlan(m, room) {
+  const headExtra = micsForHeadcount(m, room);
   const mic = parseFloat(m.micRangeM);
   const distM = toM(room.viewerDist, room.viewerUnit);
-  if (!mic || !distM || distM <= mic) return null;
-  const step = parseFloat(m.micStepM) || MIC_STEP_M;
-  const extra = Math.ceil((distM - mic) / step - 1e-9);
+  let distExtra = 0;
+  if (mic && distM && distM > mic) {
+    const step = parseFloat(m.micStepM) || MIC_STEP_M;
+    distExtra = Math.ceil((distM - mic) / step - 1e-9);
+  }
+  const extra = Math.max(headExtra, distExtra);
+  if (!extra) return null;
+  const why = [];
+  if (distExtra) why.push('back row is ' + distM.toFixed(1) + 'm, past the ' + mic + 'm built-in mic pickup (' + distExtra + ' extra mic' + (distExtra > 1 ? 's' : '') + ')');
+  if (headExtra) why.push(room.headcount + ' people is over the ' + m.maxHead + ' the unit covers on its own, at ' + m.headPerExtraMic + ' more people per extra mic (' + headExtra + ' extra mic' + (headExtra > 1 ? 's' : '') + ')');
+  const how = extra >= 3 ? 'needs the mic hub' : 'daisy chain, no hub needed';
+  let text = 'Needs ' + extra + ' extra mic' + (extra > 1 ? 's' : '') + ' (' + how + '): ' + why.join('; ') + '.';
   const max = m.maxExtraMics;
-  let how;
-  if (extra >= 3) how = 'needs the mic hub';
-  else how = 'daisy chain, no hub needed';
-  let text = 'Back row is ' + distM.toFixed(1) + 'm, past the ' + mic + 'm built-in mic pickup. Needs ' + extra + ' extra mic' + (extra > 1 ? 's' : '') + ' (' + how + ').';
-  if (max !== undefined && extra > max) text += ' ' + m.brand + ' ' + m.model + ' only takes ' + max + ' expansion mic' + (max === 1 ? '' : 's') + ': choose a larger model or add ceiling mics.';
+  if (max !== undefined && max !== '' && extra > max) text += ' ' + m.brand + ' ' + m.model + ' only takes ' + max + ' expansion mic' + (max == 1 ? '' : 's') + ': choose a larger model or add ceiling mics.';
   return { extra, hub: extra >= 3, text };
 }
 
@@ -391,7 +408,7 @@ function getEquipmentMatches(room, equipment, brandPref) {
   let matches = equipment.filter(e =>
     room.headcount !== '' && room.headcount !== undefined &&
     parseInt(room.headcount || 0) >= e.minHead &&
-    parseInt(room.headcount || 0) <= e.maxHead &&
+    parseInt(room.headcount || 0) <= maxHeadWithMics(e) &&
     (room.platform === 'none' || e.platforms.includes(room.platform))
   );
   const brand = room.brand || brandPref;
@@ -1594,6 +1611,10 @@ function renderSettings() {
       <div class="row2" style="margin-top:8px">
         <input type="text" inputmode="decimal" placeholder="Mic pickup (m)" value="${esc(r.micRangeM)}" data-eq="${r.id}" data-field="micRangeM" />
         <input type="text" inputmode="numeric" placeholder="Height on wall (mm)" value="${esc(r.heightMm)}" data-eq="${r.id}" data-field="heightMm" />
+      </div>
+      <div class="row2" style="margin-top:8px">
+        <label style="margin:0"><span class="label-text">Max extra mics</span><input type="text" inputmode="numeric" placeholder="e.g. 3" value="${esc(r.maxExtraMics)}" data-eq="${r.id}" data-field="maxExtraMics" /></label>
+        <label style="margin:0"><span class="label-text">People per extra mic</span><input type="text" inputmode="numeric" placeholder="blank = mics don't add people" value="${esc(r.headPerExtraMic)}" data-eq="${r.id}" data-field="headPerExtraMic" /></label>
       </div>
       <div class="flex" style="flex-wrap:wrap; margin-top:8px">
         ${PLATFORMS.map(p => `
