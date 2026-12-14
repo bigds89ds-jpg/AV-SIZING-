@@ -220,10 +220,14 @@ function micPlan(m, room) {
   if (distExtra) why.push('back row is ' + distM.toFixed(1) + 'm, past the ' + mic + 'm built-in mic pickup (' + distExtra + ' extra mic' + (distExtra > 1 ? 's' : '') + ')');
   if (headExtra) why.push(room.headcount + ' people is over the ' + m.maxHead + ' the unit covers on its own, at ' + m.headPerExtraMic + ' more people per extra mic (' + headExtra + ' extra mic' + (headExtra > 1 ? 's' : '') + ')');
   const how = extra >= 3 ? 'needs the mic hub' : 'daisy chain, no hub needed';
-  let text = 'Needs ' + extra + ' extra mic' + (extra > 1 ? 's' : '') + ' (' + how + '): ' + why.join('; ') + '.';
+  // total counts the unit's own mic as one
+  const total = extra + 1;
+  const forWhat = [room.headcount ? room.headcount + ' people' : '', distM ? 'a ' + distM.toFixed(1) + 'm back row' : ''].filter(Boolean).join(' and ');
+  let text = 'Mics: ' + total + ' in total = built-in + ' + extra + ' extra mic' + (extra > 1 ? 's' : '') + (forWhat ? ' for ' + forWhat : '') + ' (' + how + '). Why: ' + why.join('; ') + '.';
   const max = m.maxExtraMics;
-  if (max !== undefined && max !== '' && extra > max) text += ' ' + m.brand + ' ' + m.model + ' only takes ' + max + ' expansion mic' + (max == 1 ? '' : 's') + ': choose a larger model or add ceiling mics.';
-  return { extra, hub: extra >= 3, text };
+  const over = max !== undefined && max !== '' && extra > Number(max);
+  if (over) text += ' ' + m.brand + ' ' + m.model + ' only takes ' + max + ' expansion mic' + (max == 1 ? '' : 's') + ': choose a larger model or add ceiling mics.';
+  return { extra, total, over, hub: extra >= 3, text };
 }
 
 // mic pickup + height line for a kit option, with a warning if the back row is past the mic range
@@ -234,7 +238,7 @@ function kitSpec(m, room) {
   if (mic) bits.push('mic pickup ' + mic + 'm');
   if (h) bits.push(Math.round(h) + 'mm tall');
   const plan = micPlan(m, room);
-  return { text: bits.join(' \u00b7 '), warn: plan ? plan.text : '' };
+  return { text: bits.join(' \u00b7 '), warn: plan ? plan.text : '', over: !!(plan && plan.over) };
 }
 
 // No wall measurement (e.g. hotel meeting rooms): size from the farthest viewer alone.
@@ -1417,7 +1421,7 @@ function renderRoom() {
       ${matches.length === 0 ? '<p class="empty">No matching kit in the database for this headcount/platform.</p>' : matches.map(m => { const sp = kitSpec(m, room); return `
         <div class="kit-row"><span class="kit-brand">${esc(m.brand)}</span> ${esc(m.model)}
           ${sp.text ? `<div class="kit-notes">${esc(sp.text)}</div>` : ''}
-          ${sp.warn ? `<div class="kit-notes" style="color:var(--danger)">${esc(sp.warn)}</div>` : ''}
+          ${sp.warn ? (() => { const [head, why] = sp.warn.split(' Why: '); return `<div style="color:${sp.over ? 'var(--danger)' : 'var(--accent)'}; font-weight:700; font-size:0.9rem; margin-top:4px">${esc(head)}</div>` + (why ? `<div class="kit-notes"${sp.over ? ' style="color:var(--danger)"' : ''}>Why: ${esc(why)}</div>` : ''); })() : ''}
           ${m.notes ? `<div class="kit-notes">${esc(m.notes)}</div>` : ''}
         </div>`; }).join('')}
     </div>`;
@@ -1713,7 +1717,7 @@ function renderPrint() {
       ${projCalc ? `<p class="rec-line">Throw ratio needed: ${projCalc.throwRatio.toFixed(2)}:1 (${projCalc.category})</p>` : ''}
       ${matches.length > 0 ? `
         <div style="font-size:0.75rem; text-transform:uppercase; color:#666; margin-bottom:4px">Suggested kit</div>
-        <ul>${matches.map(m => { const sp = kitSpec(m, room); return `<li>${esc(m.brand)} ${esc(m.model)}${sp.text ? ' — ' + esc(sp.text) : ''}${m.notes ? ' — ' + esc(m.notes) : ''}${sp.warn ? '<span class="micwarn" style="display:block; color:#c00000; font-weight:700">' + esc(sp.warn) + '</span>' : ''}</li>`; }).join('')}</ul>
+        <ul>${matches.map(m => { const sp = kitSpec(m, room); return `<li>${esc(m.brand)} ${esc(m.model)}${sp.text ? ' — ' + esc(sp.text) : ''}${m.notes ? ' — ' + esc(m.notes) : ''}${sp.warn ? '<span class="micwarn" data-over="' + (sp.over ? '1' : '') + '" style="display:block; color:' + (sp.over ? '#c00000' : '#b45309') + '; font-weight:700">' + esc(sp.warn) + '</span>' : ''}</li>`; }).join('')}</ul>
       ` : ''}
     </div>`;
   }).join('');
@@ -1856,9 +1860,9 @@ function buildPdf(proj) {
       else if (c.tagName === 'DIV') { y += 1; text(c.textContent.toUpperCase(), { size: 8, color: [110, 110, 110], after: 1 }); }
       else if (c.tagName === 'UL') {
         c.querySelectorAll('li').forEach(li => {
-          const w = li.querySelector('.micwarn'); const wt = w ? w.textContent : '';
+          const w = li.querySelector('.micwarn'); const wt = w ? w.textContent : ''; const wOver = w && w.getAttribute('data-over') === '1';
           text('\u2022 ' + (wt ? li.textContent.slice(0, li.textContent.length - wt.length) : li.textContent), { size: 10, indent: 2, after: wt ? 0.4 : 1.2 });
-          if (wt) text(wt, { size: 9.5, bold: true, indent: 5, color: [192, 0, 0], after: 1.2 });
+          if (wt) text(wt, { size: 9.5, bold: true, indent: 5, color: wOver ? [192, 0, 0] : [180, 83, 9], after: 1.2 });
         });
         y += 1;
       }
