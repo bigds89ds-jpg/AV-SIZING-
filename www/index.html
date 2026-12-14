@@ -147,14 +147,14 @@ const PLATFORMS = [
 ];
 // Kit Universal AV actually sells. heightMm = tallest part that sits on the wall (from datasheets,
 // rounded up), micRangeM = quoted mic pickup distance, maxHead = largest room it suits.
-const EQUIPMENT_VERSION = 11;
+const EQUIPMENT_VERSION = 12;
 // Display only (no camera): the bottom of the display sits this far up from the floor (needs the ceiling/floor-to-ceiling height)
 const DISPLAY_ONLY_BOTTOM_MM = 1250;
 const DEFAULT_EQUIPMENT = [
-  { id: 'k1', micStepM: 4, podRadiusM: 2, tier: 1, brand: 'Logitech', model: 'MeetUp 2', minHead: 2, maxHead: 6, micRangeM: 7, heightMm: 74, platforms: ['teams','zoom','meet','byod'], notes: '' },
-  { id: 'k2', micStepM: 4, podRadiusM: 2, maxExtraMics: 3, tier: 2, brand: 'Logitech', model: 'Rally Bar Mini', minHead: 1, maxHead: 12, micRangeM: 7, heightMm: 92, platforms: ['teams','zoom','meet','byod'], notes: '' },
-  { id: 'k3', micStepM: 4, podRadiusM: 2, maxExtraMics: 3, headPerExtraMic: 10, tier: 4, brand: 'Logitech', model: 'Rally Plus', minHead: 1, maxHead: 16, micRangeM: 7, heightMm: 183, platforms: ['teams','zoom','meet','byod'], notes: 'Height is the Rally Camera' },
-  { id: 'k4', micStepM: 4, podRadiusM: 2, maxExtraMics: 4, tier: 3, brand: 'Logitech', model: 'Rally Bar', minHead: 1, maxHead: 20, micRangeM: 7, heightMm: 164, platforms: ['teams','zoom','meet','byod'], notes: '' },
+  { id: 'k1', micStepM: 4, podDiaM: 4.5, tier: 1, brand: 'Logitech', model: 'MeetUp 2', minHead: 2, maxHead: 6, micRangeM: 7, heightMm: 74, platforms: ['teams','zoom','meet','byod'], notes: '' },
+  { id: 'k2', micStepM: 4, podDiaM: 4.5, maxExtraMics: 3, tier: 2, brand: 'Logitech', model: 'Rally Bar Mini', minHead: 1, maxHead: 12, micRangeM: 7, heightMm: 92, platforms: ['teams','zoom','meet','byod'], notes: '' },
+  { id: 'k3', micStepM: 4, podDiaM: 4.5, maxExtraMics: 3, headPerExtraMic: 10, tier: 4, brand: 'Logitech', model: 'Rally Plus', minHead: 1, maxHead: 16, micRangeM: 7, heightMm: 183, platforms: ['teams','zoom','meet','byod'], notes: 'Height is the Rally Camera' },
+  { id: 'k4', micStepM: 4, podDiaM: 4.5, maxExtraMics: 4, tier: 3, brand: 'Logitech', model: 'Rally Bar', minHead: 1, maxHead: 20, micRangeM: 7, heightMm: 164, platforms: ['teams','zoom','meet','byod'], notes: '' },
   { id: 'k5', maxExtraMics: 2, tier: 1, brand: 'Yealink', model: 'MeetingBar A40', minHead: 1, maxHead: 12, micRangeM: 6, heightMm: 62, platforms: ['teams','zoom','byod'], notes: '' },
   { id: 'k6', maxExtraMics: 3, tier: 2, brand: 'Yealink', model: 'MeetingBar A50', minHead: 1, maxHead: 16, micRangeM: 10, heightMm: 88, platforms: ['teams','zoom','byod'], notes: '' },
   { id: 'k8', tier: 5, brand: 'Yealink', model: 'MVC S90 (2 x UVC86)', minHead: 17, maxHead: 60, micRangeM: '', heightMm: 192, platforms: ['teams'], notes: 'Teams Rooms kit for extra-large rooms. Two UVC86 cameras (210 wide, 156-192 tall). No mics in the kit: add mics for the room (CM20). With more than 8 audio devices (speakers + mics) the ceiling speakers must be CS10-D, not CS10. Headcount range is a placeholder.' },
@@ -934,7 +934,7 @@ function planModel(room, calc, sizeIn) {
   {
     const proj = state.projects.find(pp => pp.id === room.projectId);
     const kitObj = kit.name ? getEquipmentMatches(room, state.equipment, proj ? proj.brandPref : 'none').find(e => e.brand + ' ' + e.model === kit.name) : null;
-    const podR = kitObj ? parseFloat(kitObj.podRadiusM) * 1000 : 0;
+    const podR = kitObj ? parseFloat(kitObj.podDiaM) * 1000 / 2 : 0;   // pick-up ring radius = half the quoted diameter
     if (kitObj && podR > 0) {
       const plan = micPlan(kitObj, room);
       const extra = plan ? plan.extra : 0;
@@ -982,7 +982,7 @@ function planModel(room, calc, sizeIn) {
       ? pods.n + ' mic pod' + (pods.n > 1 ? 's' : '') + ' (built-in + ' + pods.extra + ' extra)'
       : 'built-in pick-up ' + (pods.builtInR / 1000) + 'm from the camera' + (pods.n ? ' + ' + pods.n + ' extra mic pod' + (pods.n > 1 ? 's' : '') : '')) +
       (pods.n ? ' on the table down the centre, ' + (pods.allPods ? 'spread over the seating area' : 'towards the back where the bar\'s pick-up runs out') + ' (P, with distance from the display wall)' : '') +
-      '. Blue dashed rings show a ' + (pods.r / 1000).toFixed(1) + 'm pod pick-up radius' + (pods.builtInR ? ' and the bar\'s ' + (pods.builtInR / 1000) + 'm pick-up' : '') + ' (radius set in the equipment database).');
+      '. Blue dashed rings show the ' + (pods.r * 2 / 1000) + 'm pod pick-up diameter' + (pods.builtInR ? ' and the bar\'s ' + (pods.builtInR / 1000) + 'm pick-up' : '') + ' (diameter set in the equipment database).');
   }
   caption.push(...notes);
   return { sizeIn, W, H: D, fs, shapes: S, caption: caption.join(' '), warn, title: 'ROOM PLAN', clip: { x: 0, y: 0, w: W, h: D },
@@ -1718,7 +1718,7 @@ function renderSettings() {
         <input type="text" inputmode="numeric" placeholder="Height on wall (mm)" value="${esc(r.heightMm)}" data-eq="${r.id}" data-field="heightMm" />
       </div>
       <div class="row2" style="margin-top:8px">
-        <label style="margin:0"><span class="label-text">Mic pod pick-up radius (m)</span><input type="text" inputmode="decimal" placeholder="blank = not drawn" value="${esc(r.podRadiusM)}" data-eq="${r.id}" data-field="podRadiusM" /></label>
+        <label style="margin:0"><span class="label-text">Mic pod pick-up diameter (m)</span><input type="text" inputmode="decimal" placeholder="blank = not drawn" value="${esc(r.podDiaM)}" data-eq="${r.id}" data-field="podDiaM" /></label>
         <span></span>
       </div>
       <div class="row2" style="margin-top:8px">
