@@ -960,11 +960,15 @@ function planModel(room, calc, sizeIn) {
       const builtInR = (parseFloat(kitObj.micRangeM) || 0) * 1000;
       if (!allPods && builtInR > 0 && cs) {
         const camY = dDepth + 15 + camDepth / 2;
-        C(W / 2, camY, builtInR, 'lcov');
-        // pick-up reaches past the back wall: the arc is off the plan, so say so along the back wall
-        if (camY + builtInR > D) {
-          L(W * 0.06, D - fs * 0.35, W * 0.94, D - fs * 0.35, 'lcov');
-          T(W / 2, D - fs * 0.75, kitObj.model + ' mic pick-up ' + (builtInR / 1000) + 'm: reaches past the back wall', { sz: fs * 0.8, blue: 1 });
+        const REAR_GAP_MM = 150;
+        if (camY + builtInR > D - REAR_GAP_MM) {
+          // shorter room: the pick-up reaches the rear wall, so the line is drawn finishing just in front of it
+          const r2 = Math.max(D - camY - REAR_GAP_MM, 1);
+          C(W / 2, camY, r2, 'lcov');
+          T(W / 2, camY + r2 - fs * 1.1, kitObj.model + ' mic pick-up ' + (builtInR / 1000) + 'm: covers to the rear wall', { sz: fs * 0.8, blue: 1 });
+        } else {
+          C(W / 2, camY, builtInR, 'lcov');
+          T(W / 2, camY + builtInR - fs * 1.1, kitObj.model + ' mic pick-up ' + (builtInR / 1000) + 'm', { sz: fs * 0.8, blue: 1 });
         }
       }
       if (n > 0) {
@@ -1014,7 +1018,7 @@ function planModel(room, calc, sizeIn) {
   }
   if (pods && !pods.n) {
     const reach = dist > 0 ? (dist <= pods.builtInR + 1 ? ': covers the farthest viewer at ' + (dist / 1000).toFixed(1) + 'm, no extra mics needed' : ': does not reach the farthest viewer at ' + (dist / 1000).toFixed(1) + 'm' + (pods.extra ? ', so ' + pods.extra + ' extra mic' + (pods.extra > 1 ? 's are' : ' is') + ' needed (see the kit list)' : '')) : '';
-    caption.push(pods.name + ' built-in mic pick-up: ' + (pods.builtInR / 1000) + 'm from the camera (blue dashed line)' + reach + '.');
+    caption.push(pods.name + ' built-in mic pick-up: ' + (pods.builtInR / 1000) + 'm from the camera (blue dashed line' + (dist > 0 && pods.builtInR > 0 ? '' : '') + ')' + reach + '.');
   }
   if (pods && pods.n) {
     caption.push(pods.name + ' mics (' + pods.podLabel + '): ' + (pods.allPods
