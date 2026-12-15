@@ -156,6 +156,13 @@ const MIC_PODS = {
   gen1: { label: 'Rally Mic Pod (1st gen)', radiusM: 2.25, spacingM: 2.25, hostMaxM: 4.5 },
 };
 function micPodType(room) { return MIC_PODS[room && room.micPod] || MIC_PODS.pod2; }
+// true when the camera on the plan (the one picked, or the tallest suggested) is Logitech kit that needs mic pods
+// in this room: Rally Plus always; bars only when extra mics are needed
+function podsNeeded(room, matches) {
+  const k = kitClearanceInfo(room);
+  const m = matches.find(e => e.brand + ' ' + e.model === k.name);
+  return !!(m && m.micPods === '1' && (/rally plus/i.test(m.model) || ((micPlan(m, room) || {}).extra > 0)));
+}
 // Display only (no camera): the bottom of the display sits this far up from the floor (needs the ceiling/floor-to-ceiling height)
 const DISPLAY_ONLY_BOTTOM_MM = 1250;
 const DEFAULT_EQUIPMENT = [
@@ -723,7 +730,7 @@ function elevationSvg(m) {
     const anchor = sh.a === 'm' ? 'middle' : sh.a === 'e' ? 'end' : 'start';
     const size = sh.sz ? sh.sz : sh.big ? fs * 1.5 : fs;
     const tf = sh.rot ? ' transform="rotate(-90 ' + f(sh.x) + ' ' + f(sh.y) + ')"' : '';
-    return '<text x="' + f(sh.x) + '" y="' + f(sh.y + (sh.rot ? fs * 0.35 : 0)) + '" font-size="' + f(size) + '" text-anchor="' + anchor + '"' + (sh.b ? ' font-weight="700"' : '') + ' fill="currentColor" stroke="none"' + tf + '>' + esc(sh.s) + '</text>';
+    return '<text x="' + f(sh.x) + '" y="' + f(sh.y + (sh.rot ? fs * 0.35 : 0)) + '" font-size="' + f(size) + '" text-anchor="' + anchor + '"' + (sh.b ? ' font-weight="700"' : '') + ' fill="' + (sh.blue ? '#38bdf8' : 'currentColor') + '" stroke="none"' + tf + '>' + esc(sh.s) + '</text>';
   }).join('');
   return '<svg viewBox="' + f(b.x0) + ' ' + f(b.y0) + ' ' + f(b.x1 - b.x0) + ' ' + f(b.y1 - b.y0) + '" style="width:100%; max-width:560px; height:auto; display:block; margin:0 auto" role="img" aria-label="Elevation drawing" fill="none" stroke="currentColor" stroke-linejoin="round">' + defs + parts + '</svg>';
 }
@@ -935,23 +942,31 @@ function planModel(room, calc, sizeIn) {
     if (centre) { mic.centre = true; mic.zone = centre.mZone; }
   }
 
-  // Logitech mic pods (table mics) with their pick-up rings, for the kit whose camera is on the plan.
-  // Pods sit on the table down the centre line, spread evenly over the seating area (1.0m off the display wall
-  // to the farthest viewer). Rally Plus: every mic is a pod (built-in + extras). Rally Bar / Mini / MeetUp: the bar's
-  // own pick-up is drawn from the camera, plus a pod for each extra mic.
+  // Mic pick-up for the kit whose camera is on the plan. Any camera / video bar with a built-in mic range gets its
+  // pick-up drawn from the camera (blue dashed line). Logitech kit adds mic pods on the table when the room needs
+  // them; Rally Plus has no mics in the camera, so all its mics are pods.
   let pods = null;
   {
     const proj = state.projects.find(pp => pp.id === room.projectId);
     const kitObj = kit.name ? getEquipmentMatches(room, state.equipment, proj ? proj.brandPref : 'none').find(e => e.brand + ' ' + e.model === kit.name) : null;
     const podType = micPodType(room);
-    const podR = kitObj && kitObj.micPods === '1' ? podType.radiusM * 1000 : 0;   // pick-up radius per pod
-    if (kitObj && podR > 0) {
+    const usesPods = !!(kitObj && kitObj.micPods === '1');
+    const podR = usesPods ? podType.radiusM * 1000 : 0;   // pick-up radius per pod
+    if (kitObj) {
       const plan = micPlan(kitObj, room);
       const extra = plan ? plan.extra : 0;
-      const allPods = /rally plus/i.test(kitObj.model);
-      const n = extra + (allPods ? 1 : 0);
-      const builtInR = parseFloat(kitObj.micRangeM) * 1000;
-      if (!allPods && builtInR > 0 && cs) C(W / 2, dDepth + 15 + camDepth / 2, builtInR, 'lcov');
+      const allPods = usesPods && /rally plus/i.test(kitObj.model);
+      const n = usesPods ? extra + (allPods ? 1 : 0) : 0;
+      const builtInR = (parseFloat(kitObj.micRangeM) || 0) * 1000;
+      if (!allPods && builtInR > 0 && cs) {
+        const camY = dDepth + 15 + camDepth / 2;
+        C(W / 2, camY, builtInR, 'lcov');
+        // pick-up reaches past the back wall: the arc is off the plan, so say so along the back wall
+        if (camY + builtInR > D) {
+          L(W * 0.06, D - fs * 0.35, W * 0.94, D - fs * 0.35, 'lcov');
+          T(W / 2, D - fs * 0.75, kitObj.model + ' mic pick-up ' + (builtInR / 1000) + 'm: reaches past the back wall', { sz: fs * 0.8, blue: 1 });
+        }
+      }
       if (n > 0) {
         // Logitech placement: pods daisy-chained down the table on the centre line, spaced as the pod type says,
         // the first one no more than its max distance (4.5m) from the host on the display wall.
@@ -976,8 +991,8 @@ function planModel(room, calc, sizeIn) {
         const lastY = ys[ys.length - 1];
         var podPlace = { first, spacing, hostMax, short: dist > 0 && lastY + podR < Math.min(D, dist) - 1, beyond: lastY > D };
         pods = { podLabel: podType.label, place: podPlace, n, extra, allPods, r: podR, builtInR: allPods ? 0 : builtInR, name: kitObj.brand + ' ' + kitObj.model };
-      } else if (!allPods && builtInR > 0) {
-        pods = { n: 0, extra: 0, allPods, r: podR, builtInR, name: kitObj.brand + ' ' + kitObj.model };
+      } else if (!allPods && builtInR > 0 && cs) {
+        pods = { n: 0, extra, allPods, r: podR, builtInR, name: kitObj.brand + ' ' + kitObj.model, usesPods };
       }
     }
   }
@@ -997,14 +1012,18 @@ function planModel(room, calc, sizeIn) {
   } else {
     caption.push('Ceiling speakers and mics not shown (set "Ceiling speakers & mics" to Yes to add Yealink CS10 / CM20).');
   }
-  if (pods) {
+  if (pods && !pods.n) {
+    const reach = dist > 0 ? (dist <= pods.builtInR + 1 ? ': covers the farthest viewer at ' + (dist / 1000).toFixed(1) + 'm, no extra mics needed' : ': does not reach the farthest viewer at ' + (dist / 1000).toFixed(1) + 'm' + (pods.extra ? ', so ' + pods.extra + ' extra mic' + (pods.extra > 1 ? 's are' : ' is') + ' needed (see the kit list)' : '')) : '';
+    caption.push(pods.name + ' built-in mic pick-up: ' + (pods.builtInR / 1000) + 'm from the camera (blue dashed line)' + reach + '.');
+  }
+  if (pods && pods.n) {
     caption.push(pods.name + ' mics (' + pods.podLabel + '): ' + (pods.allPods
-      ? pods.n + ' mic pod' + (pods.n > 1 ? 's' : '') + ' (built-in + ' + pods.extra + ' extra)'
-      : 'built-in pick-up ' + (pods.builtInR / 1000) + 'm from the camera' + (pods.n ? ' + ' + pods.n + ' extra mic pod' + (pods.n > 1 ? 's' : '') : '')) +
-      (pods.n ? ' on the table down the centre (P, with distance from the display wall), ' + (pods.n > 1 ? +(pods.place.spacing / 1000).toFixed(2) + 'm apart, ' : '') + 'first pod ' + (pods.place.first / 1000).toFixed(1) + 'm from the host on the display wall (max ' + (pods.place.hostMax / 1000).toFixed(1) + 'm)' : '') +
-      '. Blue dashed rings show the ' + +(pods.r / 1000).toFixed(2) + 'm pod pick-up radius' + (pods.builtInR ? ' and the bar\'s ' + (pods.builtInR / 1000) + 'm pick-up' : '') + ' (pick "Mic pods" on the room for Gen 1 or Pod 2).');
-    if (pods.n && pods.place.short) warn = (warn ? warn + ' ' : '') + 'The last ' + pods.name + ' mic pod\'s pick-up does not reach the farthest viewer with the pods ' + +(pods.place.spacing / 1000).toFixed(2) + 'm apart and the first within ' + (pods.place.hostMax / 1000).toFixed(1) + 'm of the host: add a pod or move the back row in.';
-    if (pods.n && pods.place.beyond) warn = (warn ? warn + ' ' : '') + 'The ' + pods.name + ' mic pods at ' + +(pods.place.spacing / 1000).toFixed(2) + 'm spacing run past the back wall: fewer pods or closer spacing needed.';
+      ? pods.n + ' mic pod' + (pods.n > 1 ? 's' : '') + (pods.extra ? ' (built-in + ' + pods.extra + ' extra)' : ' (the one supplied, no extra needed)')
+      : 'built-in pick-up ' + (pods.builtInR / 1000) + 'm from the camera + ' + pods.n + ' extra mic pod' + (pods.n > 1 ? 's' : '')) +
+      ' on the table down the centre (P, with distance from the display wall), ' + (pods.n > 1 ? +(pods.place.spacing / 1000).toFixed(2) + 'm apart, ' : '') + 'first pod ' + (pods.place.first / 1000).toFixed(1) + 'm from the host on the display wall (max ' + (pods.place.hostMax / 1000).toFixed(1) + 'm)' +
+      '. Blue dashed rings show the ' + +(pods.r / 1000).toFixed(2) + 'm pod pick-up radius' + (pods.builtInR ? ' and the dashed line the camera\'s ' + (pods.builtInR / 1000) + 'm pick-up' : '') + ' (pick "Mic pods" on the room for Gen 1 or Pod 2).');
+    if (pods.place.short) warn = (warn ? warn + ' ' : '') + 'The last ' + pods.name + ' mic pod\'s pick-up does not reach the farthest viewer with the pods ' + +(pods.place.spacing / 1000).toFixed(2) + 'm apart and the first within ' + (pods.place.hostMax / 1000).toFixed(1) + 'm of the host: add a pod or move the back row in.';
+    if (pods.place.beyond) warn = (warn ? warn + ' ' : '') + 'The ' + pods.name + ' mic pods at ' + +(pods.place.spacing / 1000).toFixed(2) + 'm spacing run past the back wall: fewer pods or closer spacing needed.';
   }
   caption.push(...notes);
   return { sizeIn, W, H: D, fs, shapes: S, caption: caption.join(' '), warn, title: 'ROOM PLAN', clip: { x: 0, y: 0, w: W, h: D },
@@ -1689,7 +1708,7 @@ function renderRoom() {
         </select>
       </label>
     </div>
-    ${matches.some(m => m.micPods === '1') ? `<label><span class="label-text">Mic pods (Logitech)</span>
+    ${podsNeeded(room, matches) ? `<label><span class="label-text">Mic pods (Logitech)</span>
       <select id="f-micPod">
         ${Object.entries(MIC_PODS).map(([k, v]) => `<option value="${k}" ${(room.micPod || 'pod2') === k ? 'selected' : ''}>${v.label} \u2014 ${v.radiusM}m pick-up radius, ${v.spacingM}m apart</option>`).join('')}
       </select>
@@ -1840,7 +1859,7 @@ function renderPrint() {
         <tr><td>Farthest viewer</td><td>${esc(room.viewerDist)}${room.viewerUnit}</td></tr>
         <tr><td>Max headcount</td><td>${esc(room.headcount) || '–'}</td></tr>
         <tr><td>Platform</td><td>${platformLabel}</td></tr>
-        ${matches.some(m => m.micPods === '1') ? `<tr><td>Mic pods</td><td>${esc(micPodType(room).label)}</td></tr>` : ''}
+        ${podsNeeded(room, matches) ? `<tr><td>Mic pods</td><td>${esc(micPodType(room).label)}</td></tr>` : ''}
         <tr><td>Display type</td><td>${room.displayType === 'projector' ? 'Projector' : 'Flat panel'}${room.displayType !== 'projector' && dispRange(room).brand !== 'Sony' ? ' \u2014 ' + esc(dispRange(room).label) : ''}</td></tr>
       </table>
       ${(() => { const ex = existingCheck(room, calc); return ex ? '<div class="' + (ex.level === 'small' || ex.level === 'big' ? 'redline' : 'okline') + '" style="font-weight:700; margin:6px 0; color:' + (ex.level === 'small' || ex.level === 'big' ? '#c00000' : '#2e7d32') + '">' + esc(ex.text) + '</div>' : ''; })()}
@@ -1940,6 +1959,7 @@ function buildPdf(proj) {
       if (sh.t !== 'text') return;
       const size = (sh.sz ? sh.sz : (sh.big ? 1.5 : 1) * m.fs) * sc * 2.835;
       doc.setFont('helvetica', sh.b ? 'bold' : 'normal'); doc.setFontSize(Math.max(size, 5));
+      if (sh.blue) doc.setTextColor(20, 130, 200); else doc.setTextColor(30, 30, 30);
       const str = clean(String(sh.s).replace(/\u00d7/g, 'x'));
       const tw = doc.getTextWidth(str);
       if (sh.rot) {
