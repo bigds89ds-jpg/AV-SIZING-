@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Gains Club</string>
+    <string name="title_activity_main">Gains Club</string>
+    <string name="package_name">com.gainsclub.tracker</string>
+    <string name="custom_url_scheme">com.gainsclub.tracker</string>
+</resources>

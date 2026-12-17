@@ -1,0 +1,15 @@
+{
+  "appId": "com.gainsclub.tracker",
+  "appName": "Gains Club",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#c42b23"
+  },
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "css",
+      "style": "DARK",
+      "initialViewportFitValueHint": "cover"
+    }
+  }
+}

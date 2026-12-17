@@ -1,0 +1,23 @@
+{
+  "name": "gains-club",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Gains Club tracker - Android app",
+  "scripts": {
+    "vendor": "mkdir -p www/vendor && cp node_modules/@capacitor/core/dist/capacitor.js www/vendor/ && mkdir -p www/vendor/fonts && cp node_modules/@fontsource/oswald/files/oswald-latin-500-normal.woff2 node_modules/@fontsource/oswald/files/oswald-latin-700-normal.woff2 node_modules/@fontsource/inter/files/inter-latin-400-normal.woff2 node_modules/@fontsource/inter/files/inter-latin-600-normal.woff2 node_modules/@fontsource/inter/files/inter-latin-700-normal.woff2 www/vendor/fonts/",
+    "sync": "npm run vendor && cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/share": "^9.0.2",
+    "@fontsource/inter": "^5.2.8",
+    "@fontsource/oswald": "^5.2.8"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^9.2.0"
+  }
+}
