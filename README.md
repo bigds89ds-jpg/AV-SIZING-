@@ -3,7 +3,7 @@
 A workout tracker for the Gains Club hypertrophy phase (weeks 1–5): both four-session programmes, rep-range rotation, per-set logging, rest timer, session clock and a body weight log. It's a single web page packaged with [Capacitor](https://capacitorjs.com), so it runs fully offline and keeps everything on the phone.
 
 ## Install on the phone
-1. Open the repo's **Releases → latest** on the phone and download `Gains-Club.apk`.
+1. Open the repo's **Releases → gains-latest** on the phone and download `Gains-Club.apk`.
 2. Open it, allow "install unknown apps" for the browser if asked, then install.
 3. To update, install the newer APK over the top. Saved logs are kept.
 
