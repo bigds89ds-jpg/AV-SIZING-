@@ -160,7 +160,7 @@ const PLATFORMS = [
 ];
 // Kit Universal AV actually sells. heightMm = tallest part that sits on the wall (from datasheets,
 // rounded up), micRangeM = quoted mic pickup distance, maxHead = largest room it suits.
-const EQUIPMENT_VERSION = 16;
+const EQUIPMENT_VERSION = 17;
 // Logitech mic pods: the room picks which generation is fitted. Pod 2 figures from Logitech's guidance
 // (7.2m diameter pick-up, 2.3-3.6m apart with 3.0m recommended, within 4.5m of the host).
 // Gen 1: 4.5m diameter pick-up; spaced 2.25m (one radius) apart so the rings still overlap; same 4.5m from the host.
@@ -188,8 +188,8 @@ const DEFAULT_EQUIPMENT = [
   { id: 'k8', tier: 5, brand: 'Yealink', model: 'MVC S90 (2 x UVC86)', minHead: 17, maxHead: 60, micRangeM: '', heightMm: 192, platforms: ['teams'], notes: 'Teams Rooms kit for extra-large rooms. Two UVC86 cameras (210 wide, 156-192 tall). No mics in the kit: add mics for the room (CM20). With more than 8 audio devices (speakers + mics) the ceiling speakers must be CS10-D, not CS10. Headcount range is a placeholder.' },
   { id: 'k9', micExt: 'dante', tier: 1, brand: 'Sennheiser', model: 'TeamConnect Bar S', minHead: 1, maxHead: 6, micRangeM: 3.5, heightMm: 76, platforms: ['teams','zoom','byod'], notes: 'All-in-one bar, 450 x 71 x 76mm, 4 mics, 2 speakers, 4K camera. Headcount range is a placeholder (the brochure gives none). Extension mics go on Dante.' },
   { id: 'k10', micExt: 'dante', tier: 2, brand: 'Sennheiser', model: 'TeamConnect Bar M', minHead: 1, maxHead: 12, micRangeM: 4.5, heightMm: 95, platforms: ['teams','zoom','byod'], notes: 'All-in-one bar, 750 x 71 x 95mm, 6 mics, 4 speakers, 4K camera. Headcount range is a placeholder (the brochure gives none). Extension mics go on Dante.' },
-  { id: 'k11', tier: 3, brand: 'Huddly', model: 'Crew (3 x L1)', minHead: 6, maxHead: 12, micRangeM: '', heightMm: 53, platforms: ['teams','zoom','meet','byod'], notes: 'Camera system only: no mics or speakers, add audio and a room system or PC. Three L1 cameras 122 x 53mm, AI director. Laid out as the Huddly medium room example (6-12 people): one on the display wall, one near each front corner aimed across the table.' },
-  { id: 'k12', tier: 4, brand: 'Huddly', model: 'Crew + 2 Add-On (5 x L1)', minHead: 12, maxHead: 16, micRangeM: '', heightMm: 53, platforms: ['teams','zoom','meet','byod'], notes: 'Crew (3 cameras) + 2 Add-On Camera L1, as the Huddly large room example (12-16 people): one on the display wall, one near each front corner and one on each side wall about 40% down the room. Camera system only: no mics or speakers.' },
+  { id: 'k11', huddlyRoom: 'medium', tier: 3, brand: 'Huddly', model: 'Crew (3 x L1)', minHead: 1, maxHead: 16, micRangeM: '', heightMm: 53, platforms: ['teams','zoom','meet','byod'], notes: 'Camera system only: no mics or speakers, add audio and a room system or PC. Three L1 cameras 122 x 53mm, AI director. Picked by room size: Huddly medium room, up to 6.1m long x 5.5m wide (6-12 people). One on the display wall, one near each front corner aimed across the table.' },
+  { id: 'k12', huddlyRoom: 'large', tier: 4, brand: 'Huddly', model: 'Crew + 2 Add-On (5 x L1)', minHead: 1, maxHead: 16, micRangeM: '', heightMm: 53, platforms: ['teams','zoom','meet','byod'], notes: 'Crew (3 cameras) + 2 Add-On Camera L1, picked by room size: Huddly large room, longer than 6.1m or wider than 5.5m, up to 9.8m long (12-16 people). One on the display wall, one near each front corner and one on each side wall about 40% down the room. Camera system only: no mics or speakers.' },
   { id: 'k7', maxExtraMics: 0, tier: 1, brand: 'Jabra', model: 'PanaCast 50', minHead: 1, maxHead: 10, micRangeM: 6, heightMm: 80, platforms: ['teams','zoom','meet','byod'], notes: '' },
 ];
 
@@ -461,6 +461,22 @@ function calcProjector(room, calc) {
   return { throwRatio, category };
 }
 
+// Huddly Crew room examples: medium room 6.1m long x 5.5m wide (Crew, 3 cameras),
+// large room 9.8m long x 4.8m wide (Crew + 2 Add-On, 5 cameras). Length is from the display wall back.
+const HUDDLY_MEDIUM = { lenM: 6.1, widM: 5.5 }, HUDDLY_LARGE = { lenM: 9.8, widM: 5.5 };
+function huddlyDims(room) {
+  const L = toM(room.roomLength, room.wallUnit), W = toM(room.roomWidth, room.wallUnit);
+  return L > 0 && W > 0 ? { L, W } : null;
+}
+// 'medium', 'large', '' (too big for either example) or null (room size not entered)
+function huddlySize(room) {
+  const d = huddlyDims(room);
+  if (!d) return null;
+  if (d.L <= HUDDLY_MEDIUM.lenM + 0.05 && d.W <= HUDDLY_MEDIUM.widM + 0.05) return 'medium';
+  if (d.L <= HUDDLY_LARGE.lenM + 0.05 && d.W <= HUDDLY_LARGE.widM + 0.05) return 'large';
+  return '';
+}
+
 function getEquipmentMatches(room, equipment, brandPref) {
   // "display only" rooms (e.g. call centre screens) have no camera or meeting kit
   if (room.noKit === '1') return [];
@@ -470,6 +486,11 @@ function getEquipmentMatches(room, equipment, brandPref) {
     parseInt(room.headcount || 0) <= maxHeadWithMics(e) &&
     (room.platform === 'none' || e.platforms.includes(room.platform))
   );
+  // Huddly Crew goes by room size (Huddly room examples), not headcount, once length and width are entered
+  const hz = huddlySize(room);
+  if (hz) matches = matches.filter(e => !e.huddlyRoom || e.huddlyRoom === hz);
+  else if (huddlyDims(room)) matches = matches.filter(e => !e.huddlyRoom);
+  else matches = matches.filter(e => !e.huddlyRoom || (e.huddlyRoom === 'medium' ? parseInt(room.headcount) <= 12 : parseInt(room.headcount) > 12));
   const brand = room.brand || brandPref;
   if (brand && brand !== 'none') {
     matches = matches.filter(e => e.brand === brand);
@@ -878,6 +899,9 @@ function planModel(room, calc, sizeIn) {
     if (cs.type === 'plus') [gx0, gx0 + n * dw - cs.spW].forEach(sx => RR(sx, dDepth + 15, cs.spW, 80, 14, 'speaker', true));
     T(W / 2, dDepth + camDepth + fs * 1.7, 'Audience camera', { sz: fs * 0.85 });
     if (cs.huddly) {
+      const hz = huddlySize(room);
+      if (hz && hz !== cs.huddly) notes.push('This room is ' + (D / 1000).toFixed(1) + 'm x ' + (W / 1000).toFixed(1) + 'm, so Huddly\'s ' + hz + ' room layout is shown (' + (hz === 'large' ? 'Crew + 2 Add-On, 5 cameras' : 'Crew, 3 cameras') + '), not the kit picked.');
+      if (hz) cs.huddly = hz;
       // Huddly Crew layouts copied from the Huddly room examples, scaled to this room.
       // [across (0 = left wall, 1 = right wall), along (0 = display wall, 1 = back wall)] for the camera and where it aims.
       const HUDDLY_LAYOUTS = {
