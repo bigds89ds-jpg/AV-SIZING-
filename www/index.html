@@ -132,9 +132,22 @@ const CLEVERTOUCH = {
   86: { model: 'CL Pro 2 (OPS slot)',    w: 1930.8, h: 1101.7, d: 68,   kg: 40.8,  series: 'CL Pro 2', vesa: '600 \u00d7 400 (M8 \u00d7 25)' },
   98: { model: 'CL Pro 2 (OPS slot)',    w: 2198.9, h: 1254.6, d: 68.6, kg: 53.9,  series: 'CL Pro 2', vesa: '800 \u00d7 400 (M8 \u00d7 25)' },
 };
+// Hisense DM66D digital signage series (DM66E is the same panel). Outer size without handle, mm, net weight.
+// 32-65 and 86 from the datasheets; 75 and 100 from the DM66D/DM66E user manual (no datasheet in the project).
+const HISENSE = {
+  32: { model: '32DM66D (FHD)', w: 726, h: 420.6, d: 61.5, kg: 4.6, series: 'DM66D', vesa: '200 \u00d7 200 (M6)' },
+  43: { model: '43DM66D', w: 970.4, h: 557.5, d: 62.8, kg: 8.5, series: 'DM66D', vesa: '300 \u00d7 300 (M6)' },
+  50: { model: '50DM66D', w: 1124.1, h: 644.3, d: 62.5, kg: 11.0, series: 'DM66D', vesa: '300 \u00d7 300 (M6)' },
+  55: { model: '55DM66D', w: 1239.7, h: 710.2, d: 63.3, kg: 13.9, series: 'DM66D', vesa: '300 \u00d7 300 (M6)' },
+  65: { model: '65DM66D', w: 1458.9, h: 832.8, d: 63.7, kg: 21.5, series: 'DM66D', vesa: '400 \u00d7 400 (M6)' },
+  75: { model: '75DM66D', w: 1675.3, h: 955.1, d: 63.7, kg: 29.0, series: 'DM66D', vesa: '600 \u00d7 400 (M6)' },
+  86: { model: '86DM66D', w: 1926.6, h: 1095.5, d: 64.2, kg: 38.2, series: 'DM66D', vesa: '600 \u00d7 400 (M6)' },
+  100: { model: '100DM66D', w: 2234.6, h: 1285.6, d: 86.5, kg: 59.0, series: 'DM66D', vesa: '600 \u00d7 600 / 1000 \u00d7 600 (M8, see manual)' },
+};
 const DISPLAY_RANGES = {
   sony: { label: 'Sony BRAVIA (BZ30L / BZ40L / BZ50L)', brand: 'Sony', sizes: STANDARD_SIZES, table: DISPLAYS },
   clevertouch: { label: 'Clevertouch CL Pro 2', brand: 'Clevertouch', sizes: [43,55,65,75,86,98], table: CLEVERTOUCH },
+  hisense: { label: 'Hisense DM66D signage (32"\u2013100")', brand: 'Hisense', sizes: [32,43,50,55,65,75,86,100], table: HISENSE },
 };
 function dispRange(room) { return DISPLAY_RANGES[room && room.displayRange] || DISPLAY_RANGES.sony; }
 const UNIT_TO_M = { mm: 0.001, m: 1, ft: 0.3048, in: 0.0254 };
@@ -147,7 +160,7 @@ const PLATFORMS = [
 ];
 // Kit Universal AV actually sells. heightMm = tallest part that sits on the wall (from datasheets,
 // rounded up), micRangeM = quoted mic pickup distance, maxHead = largest room it suits.
-const EQUIPMENT_VERSION = 14;
+const EQUIPMENT_VERSION = 15;
 // Logitech mic pods: the room picks which generation is fitted. Pod 2 figures from Logitech's guidance
 // (7.2m diameter pick-up, 2.3-3.6m apart with 3.0m recommended, within 4.5m of the host).
 // Gen 1: 4.5m diameter pick-up; spaced 2.25m (one radius) apart so the rings still overlap; same 4.5m from the host.
@@ -173,6 +186,10 @@ const DEFAULT_EQUIPMENT = [
   { id: 'k5', maxExtraMics: 2, tier: 1, brand: 'Yealink', model: 'MeetingBar A40', minHead: 1, maxHead: 12, micRangeM: 6, heightMm: 62, platforms: ['teams','zoom','byod'], notes: '' },
   { id: 'k6', maxExtraMics: 3, tier: 2, brand: 'Yealink', model: 'MeetingBar A50', minHead: 1, maxHead: 16, micRangeM: 10, heightMm: 88, platforms: ['teams','zoom','byod'], notes: '' },
   { id: 'k8', tier: 5, brand: 'Yealink', model: 'MVC S90 (2 x UVC86)', minHead: 17, maxHead: 60, micRangeM: '', heightMm: 192, platforms: ['teams'], notes: 'Teams Rooms kit for extra-large rooms. Two UVC86 cameras (210 wide, 156-192 tall). No mics in the kit: add mics for the room (CM20). With more than 8 audio devices (speakers + mics) the ceiling speakers must be CS10-D, not CS10. Headcount range is a placeholder.' },
+  { id: 'k9', micExt: 'dante', tier: 1, brand: 'Sennheiser', model: 'TeamConnect Bar S', minHead: 1, maxHead: 6, micRangeM: 3.5, heightMm: 76, platforms: ['teams','zoom','byod'], notes: 'All-in-one bar, 450 x 71 x 76mm, 4 mics, 2 speakers, 4K camera. Headcount range is a placeholder (the brochure gives none). Extension mics go on Dante.' },
+  { id: 'k10', micExt: 'dante', tier: 2, brand: 'Sennheiser', model: 'TeamConnect Bar M', minHead: 1, maxHead: 12, micRangeM: 4.5, heightMm: 95, platforms: ['teams','zoom','byod'], notes: 'All-in-one bar, 750 x 71 x 95mm, 6 mics, 4 speakers, 4K camera. Headcount range is a placeholder (the brochure gives none). Extension mics go on Dante.' },
+  { id: 'k11', tier: 3, brand: 'Huddly', model: 'Crew (3 x L1)', minHead: 6, maxHead: 12, micRangeM: '', heightMm: 53, platforms: ['teams','zoom','meet','byod'], notes: 'Camera system only: no mics or speakers, add audio and a room system or PC. Three L1 cameras 122 x 53mm, AI director. Headcount from the add-on sheet room examples (medium room 6-12).' },
+  { id: 'k12', tier: 4, brand: 'Huddly', model: 'Crew + Add-On (4 x L1)', minHead: 12, maxHead: 16, micRangeM: '', heightMm: 53, platforms: ['teams','zoom','meet','byod'], notes: 'Crew with the Add-On Camera L1 for larger rooms. Camera system only: no mics or speakers. Headcount from the add-on sheet room examples (large room 12-16).' },
   { id: 'k7', maxExtraMics: 0, tier: 1, brand: 'Jabra', model: 'PanaCast 50', minHead: 1, maxHead: 10, micRangeM: 6, heightMm: 80, platforms: ['teams','zoom','meet','byod'], notes: '' },
 ];
 
@@ -244,6 +261,11 @@ function micPlan(m, room) {
     // Logitech kit: each extra pod adds the pod type's spacing of reach (Pod 2 3.0m, Gen 1 2.25m); others use micStepM
     const step = m.micPods === '1' ? micPodType(room).spacingM : (parseFloat(m.micStepM) || MIC_STEP_M);
     distExtra = Math.ceil((distM - mic) / step - 1e-9);
+  }
+  // extension-mic kit (Sennheiser TeamConnect Bar): no daisy chain / hub, the extra mics go on Dante
+  if (m.micExt === 'dante') {
+    if (!distExtra) return null;
+    return { extra: 0, total: 0, over: false, hub: false, text: 'Back row is ' + distM.toFixed(1) + 'm, past the ' + mic + 'm built-in mic pickup. ' + m.brand + ' ' + m.model + ' takes extension mics over Dante: add them, or choose a larger model.' };
   }
   const extra = Math.max(headExtra, distExtra);
   if (!extra) return null;
@@ -561,6 +583,10 @@ function saveEquipment() { persist('equipment-table', state.equipment); storeSet
 // real sizes (mm) where the project notes have them; anything else is a plain box at a nominal width
 function cameraShape(name, camH) {
   if (/rally plus/i.test(name)) return { type: 'plus', w: 152, real: true, spW: 449, spH: 103 };
+  if (/crew.*add-?on|add-?on.*crew/i.test(name)) return { type: 'bar', w: 122, real: true, count: 4, gap: 600, note: 'Four Huddly L1 cameras, 600mm apart (spacing assumed: the datasheet gives none).' };
+  if (/huddly crew/i.test(name)) return { type: 'bar', w: 122, real: true, count: 3, gap: 600, note: 'Three Huddly L1 cameras, 600mm apart (spacing assumed: the datasheet gives none). Camera system only: no mics or speakers.' };
+  if (/teamconnect bar m/i.test(name)) return { type: 'bar', w: 750, real: true };
+  if (/teamconnect bar s/i.test(name)) return { type: 'bar', w: 450, real: true };
   if (/s90|uvc86/i.test(name)) return { type: 'bar', w: 210, real: true, count: 2, gap: 150, note: 'Two cameras 150mm apart, 75mm either side of the centre line.' };
   if (/meetingbar a50/i.test(name)) return { type: 'bar', w: 910, real: true };
   if (/meetingbar a40/i.test(name)) return { type: 'bar', w: 650, real: true };
@@ -653,7 +679,8 @@ function elevationModel(room, calc, sizeIn) {
       L(xL, cy, xR, cy, 'centre');
       T(xL + fs * 0.5, cy - fs * 0.4, '1200 FFL', { a: 's' });
     }
-    const xs = cs.count === 2 ? [cx - cs.gap / 2 - camW / 2, cx + cs.gap / 2 + camW / 2] : [cx];   // centres; two cameras sit either side of the centre line
+    const nCam = cs.count || 1;
+    const xs = Array.from({ length: nCam }, (_, i) => cx + (i - (nCam - 1) / 2) * (camW + (cs.gap || 0)));   // centres, spread evenly either side of the centre line
     xs.forEach(px => {
       if (cs.type === 'plus') {
         RR(px - camW / 2, cy - camH / 2, camW, camH, 24, 'camera', true);
@@ -666,7 +693,7 @@ function elevationModel(room, calc, sizeIn) {
       if (cs.real) hdim(px - camW / 2, px + camW / 2, cy + camH / 2 + fs * 1.0, Math.round(camW), 1);
     });
     vdim(xs[xs.length - 1] + camW / 2 + fs * 1.2, cy - camH / 2, cy + camH / 2, Math.round(camH), 1);
-    if (cs.count === 2) hdim(cx - cs.gap / 2, cx + cs.gap / 2, cy + camH / 2 + fs * 3.4, cs.gap, 1);
+    for (let i = 0; i + 1 < nCam; i++) hdim(xs[i] + camW / 2, xs[i + 1] - camW / 2, cy + camH / 2 + fs * 3.4, cs.gap, 1);
   }
 
   let bottomY = H + fs * 0.5;
@@ -823,7 +850,8 @@ function planModel(room, calc, sizeIn) {
   const camH = Math.max(kit.mm, 0);
   const cs = camH > 0 ? cameraShape(kit.name || '', camH) : null;
   const isS90 = /s90/i.test(kit.name || '');
-  const audio = room.ceilingAudio === '1' || (room.ceilingAudio !== '0' && isS90);
+  // kit with no mics of its own (S90, Huddly Crew) gets ceiling speakers + mics automatically
+  const audio = room.ceilingAudio === '1' || (room.ceilingAudio !== '0' && (isS90 || /huddly/i.test(kit.name || '')));
   const fs = Math.max(W, D) * 0.026, off = fs * 1.8, tick = fs * 0.4;
   const S = [];
   const R = (x, y, w, h, k) => S.push({ t: 'rect', x, y, w, h, k });
@@ -844,7 +872,8 @@ function planModel(room, calc, sizeIn) {
   const camDepth = cs && cs.type === 'plus' ? 152 : 130;
   if (cs) {
     const camW = cs.real ? cs.w : Math.min(700, W * 0.2);
-    const xs = cs.count === 2 ? [W / 2 - cs.gap / 2 - camW / 2, W / 2 + cs.gap / 2 + camW / 2] : [W / 2];
+    const nCam = cs.count || 1;
+    const xs = Array.from({ length: nCam }, (_, i) => W / 2 + (i - (nCam - 1) / 2) * (camW + (cs.gap || 0)));
     xs.forEach(px => RR(px - camW / 2, dDepth + 15, camW, camDepth, Math.min(camDepth * 0.25, 18), 'camera', true));
     if (cs.type === 'plus') [gx0, gx0 + n * dw - cs.spW].forEach(sx => RR(sx, dDepth + 15, cs.spW, 80, 14, 'speaker', true));
     T(W / 2, dDepth + camDepth + fs * 1.7, 'Audience camera', { sz: fs * 0.85 });
@@ -1484,7 +1513,7 @@ function renderRoom() {
   if (calc) {
     const perDisplayLabel = calc.numDisplays > 1 ? ` — per display (× ${calc.numDisplays})` : '';
     if (calc.distanceOnly) {
-      const rl = !calc.viableSizes.length ? 'Over 98"' : (calc.minViableIn === calc.maxViableIn ? `${calc.minViableIn}"` : `${calc.minViableIn}" \u2013 ${calc.maxViableIn}"`);
+      const rl = !calc.viableSizes.length ? 'Over ' + dispRange(room).sizes[dispRange(room).sizes.length - 1] + '"' : (calc.minViableIn === calc.maxViableIn ? `${calc.minViableIn}"` : `${calc.minViableIn}" \u2013 ${calc.maxViableIn}"`);
       const rowsD = calc.viableSizes.map(s => `
         <div class="kit-row">
           <span class="kit-brand">${s.sizeIn}"</span> ${s.model ? `${s.brand || 'Sony'} ${s.model}` : ''} \u00b7 ${s.model ? Math.round(s.widthCm*10) + ' \u00d7 ' + Math.round(s.heightCm*10) + 'mm' + (s.kg ? ' \u00b7 ' + s.kg + 'kg' : '') + (s.vesa ? ' \u00b7 VESA ' + s.vesa : '') : '\u2248 ' + s.widthCm.toFixed(0) + 'cm \u00d7 ' + s.heightCm.toFixed(0) + 'cm'}
@@ -1495,7 +1524,7 @@ function renderRoom() {
         <div class="result-label">Size from distance only</div>
         <div class="result-value">${rl}</div>
         <div class="result-detail">Farthest viewer \u00f7 ${calc.divisor} = display about ${Math.round(calc.neededHeightMm)}mm tall (\u2248 ${calc.minDiagIn.toFixed(1)}")</div>
-        <div class="warn" style="margin-top:6px">Wall space not checked \u2014 confirm the panel fits before quoting.${calc.viableSizes.length ? '' : ' Needs more than a 98" \u2014 move viewers closer or use two displays.'}</div>
+        <div class="warn" style="margin-top:6px">Wall space not checked \u2014 confirm the panel fits before quoting.${calc.viableSizes.length ? '' : ' Needs more than a ' + dispRange(room).sizes[dispRange(room).sizes.length - 1] + '" \u2014 move viewers closer or use two displays.'}</div>
       </div>
       ${rowsD ? `<div style="margin-top:10px"><div class="result-label">Options</div>${rowsD}</div>` : ''}`;
     } else if (calc.fits && calc.viableSizes.length) {
@@ -1610,7 +1639,7 @@ function renderRoom() {
     <div class="row2">
       <label><span class="label-text">Ceiling speakers &amp; mics (CS10 / CM20)</span>
         <select id="f-ceilingAudio">
-          <option value="" ${!room.ceilingAudio?'selected':''}>Auto (on for the S90)</option>
+          <option value="" ${!room.ceilingAudio?'selected':''}>Auto (on for kit with no mics: S90, Huddly)</option>
           <option value="1" ${room.ceilingAudio==='1'?'selected':''}>Yes</option>
           <option value="0" ${room.ceilingAudio==='0'?'selected':''}>No</option>
         </select>
@@ -1639,7 +1668,7 @@ function renderRoom() {
     <label><span class="label-text">Existing display size (optional, checked against what the room needs)</span>
       <select id="f-existing">
         <option value="" ${!room.existingSize?'selected':''}>None / not checking</option>
-        ${[32,40,42,43,46,48,49,50,55,60,65,70,75,80,85,86,98].map(sz => `<option value="${sz}" ${String(room.existingSize)===String(sz)?'selected':''}>${sz}"</option>`).join('')}
+        ${[32,40,42,43,46,48,49,50,55,60,65,70,75,80,85,86,98,100].map(sz => `<option value="${sz}" ${String(room.existingSize)===String(sz)?'selected':''}>${sz}"</option>`).join('')}
       </select>
     </label>
     <label><span class="label-text">Number of displays on this wall</span>
@@ -1829,7 +1858,7 @@ function renderPrint() {
     let recLine = '';
     let sizeOptionsHtml = '';
     if (calc && calc.distanceOnly) {
-      const rl = !calc.viableSizes.length ? 'Over 98"' : (calc.minViableIn === calc.maxViableIn ? `${calc.minViableIn}"` : `${calc.minViableIn}"\u2013${calc.maxViableIn}"`);
+      const rl = !calc.viableSizes.length ? 'Over ' + dispRange(room).sizes[dispRange(room).sizes.length - 1] + '"' : (calc.minViableIn === calc.maxViableIn ? `${calc.minViableIn}"` : `${calc.minViableIn}"\u2013${calc.maxViableIn}"`);
       recLine = `Size from farthest viewer only: ${rl} \u2014 display about ${Math.round(calc.neededHeightMm)}mm tall (farthest viewer \u00f7 ${calc.divisor}). Wall space not measured, so check the panel fits before quoting.`;
       sizeOptionsHtml = calc.viableSizes.length ? `
         <div style="font-size:0.75rem; text-transform:uppercase; color:#666; margin-bottom:4px">Size options</div>
