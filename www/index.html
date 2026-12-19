@@ -715,6 +715,32 @@ function elevationModel(room, calc, sizeIn) {
     });
     vdim(xs[xs.length - 1] + camW / 2 + fs * 1.2, cy - camH / 2, cy + camH / 2, Math.round(camH), 1);
     for (let i = 0; i + 1 < nCam; i++) hdim(xs[i] + camW / 2, xs[i + 1] - camW / 2, cy + camH / 2 + fs * 3.4, cs.gap, 1);
+    if (cs.huddly) {
+      // Huddly Crew: same positions as the room plan. Front-wall corner cameras drawn here; side-wall cameras
+      // are seen end-on at the wall edges (outline), same 1200 FFL height.
+      const hz = huddlySize(room); if (hz) cs.huddly = hz;
+      const big = cs.huddly === 'large', fx = big ? 0.15 : 0.237;
+      const lab = Math.max(fs * 0.8, camH * 0.6);
+      T(cx, cy - camH / 2 - fs * 0.5, '1', { sz: lab, b: 1 });
+      [fx * W, (1 - fx) * W].forEach((px, i) => {
+        RR(px - camW / 2, cy - camH / 2, camW, camH, Math.min(camH * 0.3, 18), 'camera', true);
+        C(px, cy, Math.min(camH * 0.18, fs * 0.6), 'camera');
+        T(px, cy - camH / 2 - fs * 0.5, String(i + 2), { sz: lab, b: 1 });
+      });
+      hdim(0, fx * W - camW / 2, cy + camH / 2 + fs * 2.4, Math.round(fx * W - camW / 2), 1);
+      hdim((1 - fx) * W + camW / 2, W, cy + camH / 2 + fs * 2.4, Math.round(fx * W - camW / 2), 1);
+      if (big) {
+        const sw = Math.min(camW, W * 0.04);
+        [[0, '4'], [W - sw, '5']].forEach(([x0, t]) => {
+          RR(x0, cy - camH / 2, sw, camH, 4, 'camera', false);
+          T(x0 + sw / 2 + (t === '4' ? fs * 0.6 : -fs * 0.6), cy + camH / 2 + fs * 1.2, t, { sz: lab, b: 1 });
+        });
+      }
+      const Dm = toM(room.roomLength, room.wallUnit);
+      cs.note = (big
+        ? 'Huddly Crew + 2 Add-On (5 x L1), Huddly large room layout: 1 centre and 2, 3 near the corners on the display wall (' + Math.round(fx * W - camW / 2) + 'mm in from the side walls); 4 and 5 on the side walls' + (Dm > 0 ? ' ' + (0.396 * Dm).toFixed(1) + 'm from the display wall' : ' about 40% down the room') + ', shown end-on at the wall edges. All at 1200mm to the lens centre.'
+        : 'Huddly Crew (3 x L1), Huddly medium room layout: 1 centre and 2, 3 near the corners on the display wall (' + Math.round(fx * W - camW / 2) + 'mm in from the side walls), all at 1200mm to the lens centre.') + ' Camera system only: no mics or speakers.';
+    }
   }
 
   let bottomY = H + fs * 0.5;
