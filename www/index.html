@@ -160,7 +160,7 @@ const PLATFORMS = [
 ];
 // Kit Universal AV actually sells. heightMm = tallest part that sits on the wall (from datasheets,
 // rounded up), micRangeM = quoted mic pickup distance, maxHead = largest room it suits.
-const EQUIPMENT_VERSION = 15;
+const EQUIPMENT_VERSION = 16;
 // Logitech mic pods: the room picks which generation is fitted. Pod 2 figures from Logitech's guidance
 // (7.2m diameter pick-up, 2.3-3.6m apart with 3.0m recommended, within 4.5m of the host).
 // Gen 1: 4.5m diameter pick-up; spaced 2.25m (one radius) apart so the rings still overlap; same 4.5m from the host.
@@ -188,8 +188,8 @@ const DEFAULT_EQUIPMENT = [
   { id: 'k8', tier: 5, brand: 'Yealink', model: 'MVC S90 (2 x UVC86)', minHead: 17, maxHead: 60, micRangeM: '', heightMm: 192, platforms: ['teams'], notes: 'Teams Rooms kit for extra-large rooms. Two UVC86 cameras (210 wide, 156-192 tall). No mics in the kit: add mics for the room (CM20). With more than 8 audio devices (speakers + mics) the ceiling speakers must be CS10-D, not CS10. Headcount range is a placeholder.' },
   { id: 'k9', micExt: 'dante', tier: 1, brand: 'Sennheiser', model: 'TeamConnect Bar S', minHead: 1, maxHead: 6, micRangeM: 3.5, heightMm: 76, platforms: ['teams','zoom','byod'], notes: 'All-in-one bar, 450 x 71 x 76mm, 4 mics, 2 speakers, 4K camera. Headcount range is a placeholder (the brochure gives none). Extension mics go on Dante.' },
   { id: 'k10', micExt: 'dante', tier: 2, brand: 'Sennheiser', model: 'TeamConnect Bar M', minHead: 1, maxHead: 12, micRangeM: 4.5, heightMm: 95, platforms: ['teams','zoom','byod'], notes: 'All-in-one bar, 750 x 71 x 95mm, 6 mics, 4 speakers, 4K camera. Headcount range is a placeholder (the brochure gives none). Extension mics go on Dante.' },
-  { id: 'k11', tier: 3, brand: 'Huddly', model: 'Crew (3 x L1)', minHead: 6, maxHead: 12, micRangeM: '', heightMm: 53, platforms: ['teams','zoom','meet','byod'], notes: 'Camera system only: no mics or speakers, add audio and a room system or PC. Three L1 cameras 122 x 53mm, AI director. Headcount from the add-on sheet room examples (medium room 6-12).' },
-  { id: 'k12', tier: 4, brand: 'Huddly', model: 'Crew + Add-On (4 x L1)', minHead: 12, maxHead: 16, micRangeM: '', heightMm: 53, platforms: ['teams','zoom','meet','byod'], notes: 'Crew with the Add-On Camera L1 for larger rooms. Camera system only: no mics or speakers. Headcount from the add-on sheet room examples (large room 12-16).' },
+  { id: 'k11', tier: 3, brand: 'Huddly', model: 'Crew (3 x L1)', minHead: 6, maxHead: 12, micRangeM: '', heightMm: 53, platforms: ['teams','zoom','meet','byod'], notes: 'Camera system only: no mics or speakers, add audio and a room system or PC. Three L1 cameras 122 x 53mm, AI director. Laid out as the Huddly medium room example (6-12 people): one on the display wall, one near each front corner aimed across the table.' },
+  { id: 'k12', tier: 4, brand: 'Huddly', model: 'Crew + 2 Add-On (5 x L1)', minHead: 12, maxHead: 16, micRangeM: '', heightMm: 53, platforms: ['teams','zoom','meet','byod'], notes: 'Crew (3 cameras) + 2 Add-On Camera L1, as the Huddly large room example (12-16 people): one on the display wall, one near each front corner and one on each side wall about 40% down the room. Camera system only: no mics or speakers.' },
   { id: 'k7', maxExtraMics: 0, tier: 1, brand: 'Jabra', model: 'PanaCast 50', minHead: 1, maxHead: 10, micRangeM: 6, heightMm: 80, platforms: ['teams','zoom','meet','byod'], notes: '' },
 ];
 
@@ -583,8 +583,8 @@ function saveEquipment() { persist('equipment-table', state.equipment); storeSet
 // real sizes (mm) where the project notes have them; anything else is a plain box at a nominal width
 function cameraShape(name, camH) {
   if (/rally plus/i.test(name)) return { type: 'plus', w: 152, real: true, spW: 449, spH: 103 };
-  if (/crew.*add-?on|add-?on.*crew/i.test(name)) return { type: 'bar', w: 122, real: true, count: 4, gap: 600, note: 'Four Huddly L1 cameras, 600mm apart (spacing assumed: the datasheet gives none).' };
-  if (/huddly crew/i.test(name)) return { type: 'bar', w: 122, real: true, count: 3, gap: 600, note: 'Three Huddly L1 cameras, 600mm apart (spacing assumed: the datasheet gives none). Camera system only: no mics or speakers.' };
+  if (/crew.*add-?on|add-?on.*crew/i.test(name)) return { type: 'bar', w: 122, real: true, huddly: 'large', note: 'Huddly Crew + 2 Add-On (5 x L1): only the display-wall camera is drawn here; the other four (front corners and side walls) are on the room plan, as in the Huddly large room example.' };
+  if (/huddly crew/i.test(name)) return { type: 'bar', w: 122, real: true, huddly: 'medium', note: 'Huddly Crew (3 x L1): only the display-wall camera is drawn here; the two front-corner cameras are on the room plan, as in the Huddly medium room example. Camera system only: no mics or speakers.' };
   if (/teamconnect bar m/i.test(name)) return { type: 'bar', w: 750, real: true };
   if (/teamconnect bar s/i.test(name)) return { type: 'bar', w: 450, real: true };
   if (/s90|uvc86/i.test(name)) return { type: 'bar', w: 210, real: true, count: 2, gap: 150, note: 'Two cameras 150mm apart, 75mm either side of the centre line.' };
@@ -877,6 +877,26 @@ function planModel(room, calc, sizeIn) {
     xs.forEach(px => RR(px - camW / 2, dDepth + 15, camW, camDepth, Math.min(camDepth * 0.25, 18), 'camera', true));
     if (cs.type === 'plus') [gx0, gx0 + n * dw - cs.spW].forEach(sx => RR(sx, dDepth + 15, cs.spW, 80, 14, 'speaker', true));
     T(W / 2, dDepth + camDepth + fs * 1.7, 'Audience camera', { sz: fs * 0.85 });
+    if (cs.huddly) {
+      // Huddly Crew layouts copied from the Huddly room examples, scaled to this room.
+      // [across (0 = left wall, 1 = right wall), along (0 = display wall, 1 = back wall)] for the camera and where it aims.
+      const HUDDLY_LAYOUTS = {
+        medium: [ [[0.5, 0], [0.5, 0.12]], [[0.237, 0], [0.685, 0.46]], [[0.763, 0], [0.315, 0.46]] ],
+        large:  [ [[0.5, 0], [0.5, 0.08]], [[0.15, 0], [0.673, 0.283]], [[0.85, 0], [0.327, 0.283]],
+                  [[0, 0.396], [0.652, 0.624]], [[1, 0.396], [0.348, 0.624]] ],
+      };
+      const box = Math.max(122, fs * 0.9), inset = box * 0.6 + 15;
+      HUDDLY_LAYOUTS[cs.huddly].forEach(([[cx0, cy0], [tx0, ty0]], i) => {
+        const x = Math.min(Math.max(cx0 * W, inset), W - inset);
+        const y = cy0 === 0 ? dDepth + 15 + camDepth / 2 : cy0 * D;
+        const tx = tx0 * W, ty = cy0 === 0 && i === 0 ? y + Math.max(ty0 * D, fs * 3) : ty0 * D;
+        if (i > 0) { RR(x - box / 2, y - box / 2, box, box, box * 0.2, 'camera', true); T(x, y + box * 0.3, String(i + 1), { sz: box * 0.75, b: 1 }); }
+        const sx = x + (tx - x) * (box * 0.7) / Math.hypot(tx - x, ty - y), sy = y + (ty - y) * (box * 0.7) / Math.hypot(tx - x, ty - y);
+        L(sx, sy, tx, ty, 'view');
+        const ang = Math.atan2(ty - y, tx - x), hl = fs * 0.6;
+        [0.45, -0.45].forEach(da => L(tx, ty, tx - hl * Math.cos(ang + da), ty - hl * Math.sin(ang + da), 'dim'));
+      });
+    }
   }
   // presenter camera at the back wall, facing the front
   if (room.presenterCam === '1') {
@@ -1035,6 +1055,9 @@ function planModel(room, calc, sizeIn) {
 
   const caption = [];
   caption.push('Plan view, display wall at the top.' + (cs && kit.name ? ' Audience camera: ' + kit.name + '.' : ''));
+  if (cs && cs.huddly) caption.push(cs.huddly === 'large'
+    ? 'Huddly cameras as the Huddly large room example, scaled to this room: 1 on the display wall, 2 and 3 near the front corners aimed across the first half of the table, 4 and 5 on the side walls ' + (0.396 * D / 1000).toFixed(1) + 'm from the display wall aimed across the far half. Arrows show where each camera points.'
+    : 'Huddly cameras as the Huddly medium room example, scaled to this room: 1 on the display wall, 2 and 3 on the front wall near the corners (' + (0.237 * W / 1000).toFixed(1) + 'm in from the side walls) aimed diagonally across the table. Arrows show where each camera points.');
   if (audio) {
     const dante = spk.count + mic.count > S90_MAX_CS10_DEVICES;
     spk.model = dante ? 'CS10-D' : 'CS10';
