@@ -717,7 +717,7 @@ function elevationModel(room, calc, sizeIn) {
     for (let i = 0; i + 1 < nCam; i++) hdim(xs[i] + camW / 2, xs[i + 1] - camW / 2, cy + camH / 2 + fs * 3.4, cs.gap, 1);
     if (cs.huddly) {
       // Huddly Crew: same positions as the room plan. Front-wall corner cameras drawn here; side-wall cameras
-      // are seen end-on at the wall edges (outline), same 1200 FFL height.
+      // are on the room plan only.
       const hz = huddlySize(room); if (hz) cs.huddly = hz;
       const big = cs.huddly === 'large', fx = big ? 0.15 : 0.237;
       const lab = Math.max(fs * 0.8, camH * 0.6);
@@ -729,16 +729,9 @@ function elevationModel(room, calc, sizeIn) {
       });
       hdim(0, fx * W - camW / 2, cy + camH / 2 + fs * 2.4, Math.round(fx * W - camW / 2), 1);
       hdim((1 - fx) * W + camW / 2, W, cy + camH / 2 + fs * 2.4, Math.round(fx * W - camW / 2), 1);
-      if (big) {
-        const sw = Math.min(camW, W * 0.04);
-        [[0, '4'], [W - sw, '5']].forEach(([x0, t]) => {
-          RR(x0, cy - camH / 2, sw, camH, 4, 'camera', false);
-          T(x0 + sw / 2 + (t === '4' ? fs * 0.6 : -fs * 0.6), cy + camH / 2 + fs * 1.2, t, { sz: lab, b: 1 });
-        });
-      }
       const Dm = toM(room.roomLength, room.wallUnit);
       cs.note = (big
-        ? 'Huddly Crew + 2 Add-On (5 x L1), Huddly large room layout: 1 centre and 2, 3 near the corners on the display wall (' + Math.round(fx * W - camW / 2) + 'mm in from the side walls); 4 and 5 on the side walls' + (Dm > 0 ? ' ' + (0.396 * Dm).toFixed(1) + 'm from the display wall' : ' about 40% down the room') + ', shown end-on at the wall edges. All at 1200mm to the lens centre.'
+        ? 'Huddly Crew + 2 Add-On (5 x L1), Huddly large room layout: 1 centre and 2, 3 near the corners on the display wall (' + Math.round(fx * W - camW / 2) + 'mm in from the side walls), all at 1200mm to the lens centre. 4 and 5 on the side walls' + (Dm > 0 ? ' ' + (0.396 * Dm).toFixed(1) + 'm from the display wall' : ' about 40% down the room') + ' are on the room plan only.'
         : 'Huddly Crew (3 x L1), Huddly medium room layout: 1 centre and 2, 3 near the corners on the display wall (' + Math.round(fx * W - camW / 2) + 'mm in from the side walls), all at 1200mm to the lens centre.') + ' Camera system only: no mics or speakers.';
     }
   }
@@ -897,8 +890,8 @@ function planModel(room, calc, sizeIn) {
   const camH = Math.max(kit.mm, 0);
   const cs = camH > 0 ? cameraShape(kit.name || '', camH) : null;
   const isS90 = /s90/i.test(kit.name || '');
-  // kit with no mics of its own (S90, Huddly Crew) gets ceiling speakers + mics automatically
-  const audio = room.ceilingAudio === '1' || (room.ceilingAudio !== '0' && (isS90 || /huddly/i.test(kit.name || '')));
+  // the S90 (no mics of its own) gets Yealink ceiling speakers + mics automatically; Huddly Crew does not
+  const audio = room.ceilingAudio === '1' || (room.ceilingAudio !== '0' && isS90);
   const fs = Math.max(W, D) * 0.026, off = fs * 1.8, tick = fs * 0.4;
   const S = [];
   const R = (x, y, w, h, k) => S.push({ t: 'rect', x, y, w, h, k });
@@ -1712,7 +1705,7 @@ function renderRoom() {
     <div class="row2">
       <label><span class="label-text">Ceiling speakers &amp; mics (CS10 / CM20)</span>
         <select id="f-ceilingAudio">
-          <option value="" ${!room.ceilingAudio?'selected':''}>Auto (on for kit with no mics: S90, Huddly)</option>
+          <option value="" ${!room.ceilingAudio?'selected':''}>Auto (on for the Yealink S90 only)</option>
           <option value="1" ${room.ceilingAudio==='1'?'selected':''}>Yes</option>
           <option value="0" ${room.ceilingAudio==='0'?'selected':''}>No</option>
         </select>
